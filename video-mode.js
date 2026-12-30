@@ -49,59 +49,110 @@ function roundRectPath(ctx, x, y, w, h, r) {
 
 export const SAMPLE_VIDEO_URL = "samples/demo-earbuds-ugc.mp4";
 
+// Timestamp force-aligned asli hasil gemini-transcribe-1 untuk demo-earbuds-ugc.mp4
+// (end dipotong maks +0.9s dari start agar highlight tidak menggantung saat jeda/cut)
+const SAMPLE_WORDS = [
+  ["Masih", 0.47, 0.71],
+  ["pakai", 0.71, 0.99],
+  ["earbuds", 0.99, 1.51],
+  ["yang", 1.51, 1.67],
+  ["suaranya", 1.67, 2.23],
+  ["cempreng", 2.23, 2.91],
+  ["dan", 2.91, 3.27],
+  ["cepat", 3.27, 3.55],
+  ["lowbat?", 3.55, 4.35],
+  ["Stop", 4.83, 5.15],
+  ["dulu,", 5.15, 5.65],
+  ["cobain", 5.79, 6.35],
+  ["yang", 6.35, 6.51],
+  ["satu", 6.51, 6.83],
+  ["ini.", 6.83, 7.55],
+  ["Baterainya", 9.11, 9.59],
+  ["awet", 9.59, 9.95],
+  ["12", 9.95, 10.47],
+  ["jam,", 10.47, 10.95],
+  ["bassnya", 11.11, 11.47],
+  ["nendang,", 11.47, 12.1],
+  ["dan", 12.23, 12.43],
+  ["lagi", 12.43, 12.67],
+  ["promo", 12.67, 13.03],
+  ["100", 13.03, 13.31],
+  ["ribuan", 13.31, 13.75],
+  ["aja.", 13.75, 14.18],
+  ["Buruan", 14.23, 14.59],
+  ["cek", 14.59, 14.79],
+  ["sekarang.", 14.79, 15.25],
+];
+
+export function captionsFromWords(words) {
+  const captions = [];
+  let cur = [];
+  for (let i = 0; i < (words || []).length; i++) {
+    cur.push(words[i]);
+    const isPunct = /[.!?,;:]$/.test(words[i][0]);
+    if (cur.length >= 5 || isPunct || i === words.length - 1) {
+      const text = cur.map((w) => w[0]).join(" ");
+      const longest = [...cur].sort(
+        (a, b) => b[0].replace(/[^a-zA-Z0-9]/g, "").length - a[0].replace(/[^a-zA-Z0-9]/g, "").length
+      )[0];
+      captions.push({
+        start: cur[0][1],
+        end: cur[cur.length - 1][2],
+        text,
+        highlight: longest ? longest[0].replace(/[.,!?;:]+$/, "") : "",
+      });
+      cur = [];
+    }
+  }
+  return captions;
+}
+
 export const SAMPLE_VIDEO_PLAN = {
   duration: 16.0,
   transcript:
-    "Masih pakai earbuds yang suaranya cempreng dan cepet lowbat? Stop dulu, cobain yang satu ini. Baterainya awet dua belas jam, bass-nya nendang, dan lagi promo seratus ribuan aja. Buruan cek sekarang!",
+    "Masih pakai earbuds yang suaranya cempreng dan cepat lowbat? Stop dulu, cobain yang satu ini. Baterainya awet 12 jam, bassnya nendang, dan lagi promo 100 ribuan aja. Buruan cek sekarang.",
   summary: "UGC promo earbuds nirkabel Bahasa Indonesia dari Google Flow (Veo) dengan hook masalah, keunggulan 12 jam & bass, harga promo 100rb-an, dan CTA.",
-  words: [], // diisi otomatis oleh detectSpeech() + alignToPauses() dari lib/scenes.js begitu video dimuat
-  captions: [
-    { start: 0.0, end: 2.35, text: "Masih pakai earbuds yang suaranya cempreng", highlight: "cempreng" },
-    { start: 2.35, end: 4.15, text: "dan cepet banget lowbat?", highlight: "lowbat?" },
-    { start: 4.15, end: 6.7, text: "Stop dulu, cobain yang satu ini!", highlight: "satu ini!" },
-    { start: 8.0, end: 9.85, text: "Baterainya awet 12 jam,", highlight: "12 jam" },
-    { start: 9.85, end: 11.45, text: "bass-nya nendang banget,", highlight: "nendang" },
-    { start: 11.45, end: 13.45, text: "dan lagi promo 100 ribuan aja.", highlight: "100 ribuan" },
-    { start: 13.45, end: 16.0, text: "Buruan cek sekarang!", highlight: "cek sekarang!" },
-  ],
+  timingSource: "word_timestamps",
+  words: SAMPLE_WORDS,
+  captions: captionsFromWords(SAMPLE_WORDS),
   zooms: [
-    { start: 0.0, end: 2.35, scale: 1.07, reason: "Hook pembuka" },
-    { start: 2.35, end: 4.15, scale: 1.13, reason: "Penekanan masalah lowbat" },
-    { start: 4.15, end: 6.8, scale: 1.05, reason: "Tunjuk produk" },
-    { start: 8.0, end: 9.85, scale: 1.11, reason: "Jump cut & fitur baterai" },
-    { start: 11.45, end: 13.45, scale: 1.09, reason: "Penekanan harga promo" },
-    { start: 13.45, end: 16.0, scale: 1.04, reason: "Framing CTA" },
+    { start: 0.45, end: 2.9, scale: 1.07, reason: "Hook pembuka" },
+    { start: 2.9, end: 4.5, scale: 1.13, reason: "Penekanan masalah lowbat" },
+    { start: 4.8, end: 7.6, scale: 1.05, reason: "Tunjuk produk" },
+    { start: 9.05, end: 11.1, scale: 1.11, reason: "Jump cut & fitur baterai" },
+    { start: 12.6, end: 14.2, scale: 1.09, reason: "Penekanan harga promo" },
+    { start: 14.2, end: 16.0, scale: 1.04, reason: "Framing CTA" },
   ],
   callouts: [
-    { start: 0.15, end: 3.9, badge: "MASALAH UMUM", title: "SUARA CEMPRENG?" },
-    { start: 4.25, end: 6.9, badge: "SOLUSI HEMAT", title: "EARBUDS ANC PRO" },
-    { start: 8.05, end: 9.85, badge: "KEUNGGULAN 01", title: "BATERAI 12 JAM" },
-    { start: 9.9, end: 11.45, badge: "KEUNGGULAN 02", title: "BASS NENDANG" },
+    { start: 0.45, end: 4.45, badge: "MASALAH UMUM", title: "SUARA CEMPRENG?" },
+    { start: 4.8, end: 7.65, badge: "SOLUSI HEMAT", title: "EARBUDS ANC PRO" },
+    { start: 9.05, end: 11.08, badge: "KEUNGGULAN 01", title: "BATERAI 12 JAM" },
+    { start: 11.1, end: 12.65, badge: "KEUNGGULAN 02", title: "BASS NENDANG" },
   ],
   price: {
-    start: 11.45,
-    end: 13.45,
+    start: 12.67,
+    end: 14.22,
     label: "PROMO HARI INI",
     normal: 249000,
     promo: 109000,
     promoText: "Rp100rb-an",
   },
   cta: {
-    start: 13.45,
+    start: 14.23,
     end: 16.0,
     text: "Cek Promo Sekarang",
     subtext: "Klik keranjang sebelum stok habis",
   },
   sfx: [
-    { t: 0.08, id: "punch", vol: 0.34 },
-    { t: 2.35, id: "pop", vol: 0.32 },
-    { t: 4.15, id: "whoosh", vol: 0.36 },
-    { t: 8.0, id: "swoosh_up", vol: 0.38 },
-    { t: 9.88, id: "pop", vol: 0.3 },
-    { t: 11.45, id: "sub_drop", vol: 0.42 },
-    { t: 11.9, id: "cash", vol: 0.38 },
-    { t: 13.45, id: "chime", vol: 0.4 },
-    { t: 14.35, id: "tap_soft", vol: 0.35 },
+    { t: 0.45, id: "punch", vol: 0.34 },
+    { t: 2.23, id: "pop", vol: 0.32 },
+    { t: 4.83, id: "whoosh", vol: 0.36 },
+    { t: 9.08, id: "swoosh_up", vol: 0.38 },
+    { t: 11.11, id: "pop", vol: 0.3 },
+    { t: 12.67, id: "sub_drop", vol: 0.42 },
+    { t: 13.03, id: "cash", vol: 0.38 },
+    { t: 14.23, id: "chime", vol: 0.4 },
+    { t: 15.1, id: "tap_soft", vol: 0.35 },
   ],
 };
 
@@ -641,6 +692,16 @@ export async function detectFineSpeechRegions(fileOrBlob) {
 
 function drawKaraokeSubtitle(ctx, words, style, t, W, H, hasCta) {
   if (!words || !words.length) return;
+  // Sembunyikan subtitle saat jeda hening panjang (> 0.65s antar kalimat) agar tidak menggantung
+  const lastWord = words[words.length - 1];
+  if (t < words[0][1] - 0.05 || t > lastWord[2] + 0.55) return;
+  const activeOrNextIdx = words.findIndex((w) => w[2] + 0.35 >= t);
+  if (activeOrNextIdx > 0) {
+    const prevEnd = words[activeOrNextIdx - 1][2];
+    const nextStart = words[activeOrNextIdx][1];
+    if (t > prevEnd + 0.35 && t < nextStart - 0.06 && nextStart - prevEnd > 0.65) return;
+  }
+
   const portrait = H >= W;
   // Pakai langsung renderer subtitle karaoke dari ai-konten (lib/subtitle.js)
   const sub = normSub({
@@ -696,10 +757,12 @@ export function renderVideoFrame(ctx, videoEl, plan, opts, t, W, H) {
       : null;
 
   if (opts.enableCaptions !== false) {
+    // offset negatif (-0.15s) = subtitle muncul lebih cepat; positif (+0.15s) = lebih lambat
+    const subT = Math.max(0, ct - (Number(opts.subtitleOffset) || 0));
     if (Array.isArray(plan.words) && plan.words.length) {
-      drawKaraokeSubtitle(ctx, plan.words, style, ct, W, H, Boolean(activeCta));
+      drawKaraokeSubtitle(ctx, plan.words, style, subT, W, H, Boolean(activeCta));
     } else if (activeCaption) {
-      drawCaption(ctx, activeCaption, style, ct, W, H, Boolean(activeCta));
+      drawCaption(ctx, activeCaption, style, subT, W, H, Boolean(activeCta));
     }
   }
   if (activeCta) drawCtaOverlay(ctx, activeCta, style, ct, W, H);

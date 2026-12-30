@@ -58,6 +58,7 @@ const state = {
   vidCta: true,
   vidSfx: true,
   origVolume: 1.0,
+  subtitleOffset: 0,
   analyzing: false,
 };
 
@@ -84,6 +85,8 @@ const els = {
   inpVidWatermark: document.getElementById("inpVidWatermark"),
   inpOrigVol: document.getElementById("inpOrigVol"),
   origVolLabel: document.getElementById("origVolLabel"),
+  inpSubOffset: document.getElementById("inpSubOffset"),
+  subOffsetLabel: document.getElementById("subOffsetLabel"),
   inpVidCtaText: document.getElementById("inpVidCtaText"),
   inpVidCtaSub: document.getElementById("inpVidCtaSub"),
   addCapBtn: document.getElementById("addCapBtn"),
@@ -204,6 +207,7 @@ function getVideoOpts() {
     enableCta: state.vidCta,
     enableSfx: state.vidSfx,
     origVolume: state.origVolume,
+    subtitleOffset: state.subtitleOffset,
   };
 }
 
@@ -454,6 +458,8 @@ function syncVideoInputs() {
   els.inpVidWatermark.value = state.vidWatermark || "";
   els.inpOrigVol.value = String(state.origVolume);
   els.origVolLabel.textContent = `${Math.round(state.origVolume * 100)}%`;
+  els.inpSubOffset.value = String(state.subtitleOffset);
+  els.subOffsetLabel.textContent = `${state.subtitleOffset >= 0 ? "+" : ""}${state.subtitleOffset.toFixed(2)}d`;
   els.inpVidCtaText.value = state.videoPlan.cta?.text || "";
   els.inpVidCtaSub.value = state.videoPlan.cta?.subtext || "";
   renderCaptionEditor();
@@ -537,14 +543,13 @@ async function resyncPlanToVideoSpeech(customTranscript = "") {
 }
 
 async function loadSampleFlowVideo() {
-  els.aiStatusText.textContent = "Memuat video Flow & menyinkronkan subtitle ke suara asli...";
+  els.aiStatusText.textContent = "Memuat video Flow dengan word-level timestamps asli...";
   try {
     const res = await fetch(SAMPLE_VIDEO_URL);
     if (!res.ok) throw new Error("File sample tidak ditemukan.");
     const blob = await res.blob();
     await loadVideoSource(SAMPLE_VIDEO_URL, blob, "demo-earbuds-ugc.mp4", SAMPLE_VIDEO_PLAN);
-    const aligned = await resyncPlanToVideoSpeech(SAMPLE_VIDEO_PLAN.transcript);
-    els.aiStatusText.textContent = `Tersinkron ke ${aligned.regionCount} segmen suara asli (${aligned.words.length} kata karaoke ala ai-konten).`;
+    els.aiStatusText.textContent = `Timing presisi aktif: ${SAMPLE_VIDEO_PLAN.words.length} kata force-aligned (gemini-transcribe-1).`;
   } catch (err) {
     els.aiStatusText.textContent = `Gagal memuat sample: ${err.message}`;
   }
@@ -557,18 +562,17 @@ async function analyzeCurrentVideoWithGemini() {
   }
   state.analyzing = true;
   els.analyzeAiBtn.disabled = true;
-  els.aiStatusText.textContent = "Mengekstrak audio 16 kHz & mendeteksi jeda suara (ai-konten)...";
+  els.aiStatusText.textContent = "Mengekstrak audio 16 kHz untuk word-level timestamps...";
 
   try {
     const extracted = await extractAudioForAi(state.videoBlob);
-    const speechInfo = `${extracted.speechRegions.length} segmen suara terdeteksi`;
 
     if (!state.geminiReady) {
-      els.aiStatusText.textContent = `${speechInfo}. GEMINI_API_KEY di .env belum diisi.`;
+      els.aiStatusText.textContent = `GEMINI_API_KEY di .env belum diisi.`;
       return;
     }
 
-    els.aiStatusText.textContent = `${speechInfo}. Mengirim audio ke Gemini (fallback otomatis aktif, maks 45d)...`;
+    els.aiStatusText.textContent = `Memanggil gemini-transcribe-1 (word timestamps) & Sutradara AI secara paralel...`;
     const res = await fetch("/api/analyze-audio", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -583,19 +587,31 @@ async function analyzeCurrentVideoWithGemini() {
     const data = await res.json();
     if (!res.ok || !data.ok) throw new Error(data.error || "Analisis gagal");
 
-    state.geminiModel = data.model || state.geminiModel;
-    els.geminiStatusChip.className = "chip-free";
-    els.geminiStatusChip.textContent = `Gemini .env: Siap (${state.geminiModel})`;
+    if (data.model) {
+      state.geminiModel = data.model;
+      els.geminiStatusChip.className = "chip-free";
+      els.geminiStatusChip.textContent = `Gemini .env: Siap (${data.transcribeModel || data.model})`;
+    }
 
     const plan = data.plan;
-    const rawText = plan.transcript || (plan.captions || []).map((c) => c.text).join(" ");
-    const aligned = alignTranscriptToSpeech(rawText, extracted.speechRegions, extracted.duration);
-    plan.words = aligned.words;
-    plan.captions = aligned.captions.length ? aligned.captions : plan.captions;
-    state.videoPlan = plan;
-    syncVideoInputs();
-    sourceVideo.currentTime = 0;
-    els.aiStatusText.textContent = `Selesai via ${data.model} (${(data.ms / 1000).toFixed(1)}d)! ${aligned.words.length} kata disinkronkan ke ${aligned.regionCount} segmen suara asli.`;
+    plan.timingSource = data.timingSource;
+
+    if (data.timingSource === "word_timestamps" && Array.isArray(plan.words) && plan.words.length) {
+      state.videoPlan = plan;
+      syncVideoInputs();
+      sourceVideo.currentTime = 0;
+      els.aiStatusText.textContent = `Presisi word-level! ${plan.words.length} kata dari ${data.transcribeModel} + Sutradara ${data.model} (${(data.ms / 1000).toFixed(1)}d).`;
+    } else {
+      // Fallback ke alignToPauses lokal jika Interactions API sedang gangguan
+      const rawText = plan.transcript || (plan.captions || []).map((c) => c.text).join(" ");
+      const aligned = alignTranscriptToSpeech(rawText, extracted.speechRegions, extracted.duration);
+      plan.words = aligned.words;
+      plan.captions = aligned.captions.length ? aligned.captions : plan.captions;
+      state.videoPlan = plan;
+      syncVideoInputs();
+      sourceVideo.currentTime = 0;
+      els.aiStatusText.textContent = `Selesai via ${data.model} (${(data.ms / 1000).toFixed(1)}d, fallback alignToPauses: ${aligned.words.length} kata).`;
+    }
   } catch (err) {
     const msg = err.name === "TimeoutError" ? "Request timeout (>45s) — coba klik lagi." : err.message;
     els.aiStatusText.textContent = `Gagal: ${msg}`;
@@ -674,6 +690,10 @@ function bindTextInputs() {
     state.origVolume = Number(els.inpOrigVol.value);
     els.origVolLabel.textContent = `${Math.round(state.origVolume * 100)}%`;
     sourceVideo.volume = Math.min(1, state.origVolume);
+  });
+  els.inpSubOffset.addEventListener("input", () => {
+    state.subtitleOffset = Number(els.inpSubOffset.value) || 0;
+    els.subOffsetLabel.textContent = `${state.subtitleOffset >= 0 ? "+" : ""}${state.subtitleOffset.toFixed(2)}d`;
   });
   els.inpVidCtaText.addEventListener("input", () => {
     if (!state.videoPlan.cta) {

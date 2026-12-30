@@ -8,7 +8,9 @@ const ROOT = __dirname;
 const ENV_PATH = path.join(ROOT, ".env");
 
 // Rantai model cadangan seperti ai-konten/canvas/canvas.html:
-// jika 1 model lambat/timeout/429/503, otomatis pindah ke model berikutnya yang sehat.
+// 1) Model transkrip khusus dengan native word-level timestamps (Interactions API)
+const TRANSCRIBE_MODELS = ["gemini-transcribe-1", "gemini-3.5-transcribe"];
+// 2) Model Sutradara AI untuk zoom, callout, harga, CTA, dan SFX
 const FALLBACK_MODELS = [
   "gemini-3.1-flash-lite",
   "gemini-3-flash-preview",
@@ -16,8 +18,9 @@ const FALLBACK_MODELS = [
   "gemini-3.5-flash-lite",
   "gemini-flash-lite-latest",
 ];
-const MODEL_TIMEOUT_MS = 20000;
+const MODEL_TIMEOUT_MS = 22000;
 let lastWorkingModel = "";
+let lastWorkingTranscribeModel = "";
 
 const VALID_SFX = new Set([
   "whoosh", "whoosh_long", "whoosh_rev", "swish", "swoosh_up",
@@ -53,15 +56,14 @@ function getGeminiConfig() {
   return { apiKey, model };
 }
 
-function buildModelChain(preferred) {
+function buildModelChain(preferred, listBase) {
   const list = [];
   const push = (m) => {
     const clean = String(m || "").trim();
     if (clean && !list.includes(clean)) list.push(clean);
   };
-  if (lastWorkingModel) push(lastWorkingModel);
-  push(preferred);
-  FALLBACK_MODELS.forEach(push);
+  if (preferred) push(preferred);
+  listBase.forEach(push);
   return list;
 }
 
@@ -102,6 +104,53 @@ function clamp(n, min, max, fallback = min) {
   const x = Number(n);
   if (!Number.isFinite(x)) return fallback;
   return Math.max(min, Math.min(max, x));
+}
+
+function parseOffsetSec(val) {
+  if (typeof val === "number") return val;
+  const s = String(val || "").trim().replace(/s$/i, "");
+  const n = parseFloat(s);
+  return Number.isFinite(n) ? n : NaN;
+}
+
+function normalizeWordList(rawWords, duration) {
+  const dur = Math.max(1, Number(duration) || 16);
+  const out = [];
+  for (const item of rawWords || []) {
+    const text = String(item.text || "").trim();
+    const s = parseOffsetSec(item.start_offset ?? item.start);
+    const eRaw = parseOffsetSec(item.end_offset ?? item.end);
+    if (!text || !Number.isFinite(s)) continue;
+    const start = clamp(s, 0, dur - 0.05, 0);
+    // Hindari highlight nyangkut saat jeda/cut panjang setelah akhir kalimat
+    const rawEnd = Number.isFinite(eRaw) ? eRaw : start + 0.35;
+    const end = clamp(Math.min(rawEnd, start + 0.9), start + 0.08, dur, start + 0.3);
+    out.push([text, Number(start.toFixed(2)), Number(end.toFixed(2))]);
+  }
+  return out;
+}
+
+function captionsFromWords(words) {
+  const captions = [];
+  let cur = [];
+  for (let i = 0; i < words.length; i++) {
+    cur.push(words[i]);
+    const isPunct = /[.!?,;:]$/.test(words[i][0]);
+    if (cur.length >= 5 || isPunct || i === words.length - 1) {
+      const text = cur.map((w) => w[0]).join(" ");
+      const longest = [...cur].sort(
+        (a, b) => b[0].replace(/[^a-zA-Z0-9]/g, "").length - a[0].replace(/[^a-zA-Z0-9]/g, "").length
+      )[0];
+      captions.push({
+        start: cur[0][1],
+        end: cur[cur.length - 1][2],
+        text,
+        highlight: longest ? longest[0].replace(/[.,!?;:]+$/, "") : "",
+      });
+      cur = [];
+    }
+  }
+  return captions;
 }
 
 function normalizePlan(raw, duration) {
@@ -191,6 +240,7 @@ function normalizePlan(raw, duration) {
     duration: Number(dur.toFixed(2)),
     transcript,
     summary: String(raw.summary || "").trim().slice(0, 120),
+    words: [],
     captions,
     zooms,
     callouts,
@@ -200,8 +250,73 @@ function normalizePlan(raw, duration) {
   };
 }
 
+/**
+ * Panggil Gemini Interactions API (gemini-transcribe-1 / gemini-3.5-transcribe)
+ * untuk mendapatkan native force-aligned word-level timestamps langsung dari fonem audio.
+ */
+async function callGeminiTranscribeWords({ apiKey, audioBase64, mimeType, duration }) {
+  const models = buildModelChain(lastWorkingTranscribeModel, TRANSCRIBE_MODELS);
+  const errors = [];
+
+  for (const model of models) {
+    const t0 = Date.now();
+    try {
+      const apiRes = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
+        method: "POST",
+        headers: {
+          "x-goog-api-key": apiKey,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          model,
+          input: [{ type: "audio", data: audioBase64, mime_type: mimeType }],
+          generation_config: {
+            transcription_config: {
+              language_codes: ["id-ID"],
+              mode: {
+                type: "verbatim",
+                timestamp_granularities: ["word"],
+              },
+            },
+          },
+        }),
+        signal: AbortSignal.timeout(MODEL_TIMEOUT_MS),
+      });
+      const data = await apiRes.json().catch(() => ({}));
+      if (!apiRes.ok) {
+        const msg = data?.error?.message || `HTTP ${apiRes.status}`;
+        errors.push(`${model}: ${msg.slice(0, 90)}`);
+        continue;
+      }
+
+      let transcript = "";
+      const rawWords = [];
+      for (const step of data.steps || []) {
+        for (const content of step.content || []) {
+          if (content.text) transcript += (transcript ? " " : "") + content.text.trim();
+          for (const ann of content.annotations || []) {
+            if (ann.type === "word_info") rawWords.push(ann);
+          }
+        }
+      }
+
+      const words = normalizeWordList(rawWords, duration);
+      if (!words.length) {
+        errors.push(`${model}: tidak ada word_info dikembalikan`);
+        continue;
+      }
+
+      lastWorkingTranscribeModel = model;
+      return { model, transcript, words, ms: Date.now() - t0 };
+    } catch (err) {
+      errors.push(`${model}: ${err.name === "TimeoutError" ? "timeout (>22s)" : err.message}`);
+    }
+  }
+  throw new Error(errors.join(" | "));
+}
+
 async function callGeminiWithFallback({ apiKey, preferredModel, payload }) {
-  const models = buildModelChain(preferredModel);
+  const models = buildModelChain(lastWorkingModel || preferredModel, FALLBACK_MODELS);
   const errors = [];
 
   for (const model of models) {
@@ -226,9 +341,9 @@ async function callGeminiWithFallback({ apiKey, preferredModel, payload }) {
         continue;
       }
       lastWorkingModel = model;
-      return { model, rawText, ms: Date.now() - t0, tried: models.slice(0, models.indexOf(model) + 1) };
+      return { model, rawText, ms: Date.now() - t0 };
     } catch (err) {
-      errors.push(`${model}: ${err.name === "TimeoutError" ? "timeout (>20s)" : err.message}`);
+      errors.push(`${model}: ${err.name === "TimeoutError" ? "timeout (>22s)" : err.message}`);
     }
   }
   throw new Error(`Semua model gagal (${errors.join(" | ")})`);
@@ -262,20 +377,19 @@ async function handleAnalyzeAudio(req, res) {
     return;
   }
 
+  const tAll = Date.now();
   const promptText = [
-    "Kamu adalah transkriber & Sutradara Motion Graphics untuk video pendek vertikal Indonesia (TikTok/Reels/Shopee).",
+    "Kamu adalah Sutradara Motion Graphics untuk video pendek vertikal Indonesia (TikTok/Reels/Shopee).",
     `Durasi audio: ${duration.toFixed(2)} detik.`,
     productHint ? `Konteks produk dari user: ${productHint}` : "",
-    "Tugas 1: Transkripsikan seluruh ucapan di audio KATA DEMI KATA dalam Bahasa Indonesia lengkap dengan tanda baca alami (. , ? !). JANGAN ringkas, JANGAN ubah kata.",
-    "Tugas 2: Susun overlay JSON ringan (waktu detail kata akan disinkronkan ulang secara akustik di browser oleh alignToPauses).",
-    "Kembalikan SATU objek JSON valid (tanpa teks lain):",
+    "Dengarkan audio dan kembalikan SATU objek JSON valid (tanpa teks lain):",
     JSON.stringify({
-      transcript: "Transkrip lengkap kata demi kata sesuai ucapan di audio dengan tanda baca akurat.",
+      transcript: "Transkrip lengkap kata demi kata sesuai ucapan di audio dengan tanda baca alami.",
       summary: "Ringkasan 1 kalimat",
       zooms: [{ start: 0.0, end: 2.5, scale: 1.08, reason: "Hook" }],
       callouts: [{ start: 0.2, end: 2.6, badge: "STOP SCROLL", title: "JUDUL SINGKAT" }],
-      price: { start: 11.0, end: 13.4, label: "PROMO HARI INI", normal: 249000, promo: 109000, promoText: "Rp100rb-an" },
-      cta: { start: 13.4, end: 16.0, text: "Cek Promo Sekarang", subtext: "Klik keranjang sebelum habis" },
+      price: { start: 12.6, end: 14.2, label: "PROMO HARI INI", normal: 249000, promo: 109000, promoText: "Rp100rb-an" },
+      cta: { start: 14.2, end: 16.0, text: "Cek Promo Sekarang", subtext: "Klik keranjang sebelum habis" },
       sfx: [{ t: 0.08, id: "whoosh", vol: 0.35 }],
     }),
     "Aturan:",
@@ -287,7 +401,7 @@ async function handleAnalyzeAudio(req, res) {
     .filter(Boolean)
     .join("\n");
 
-  const payload = {
+  const directorPayload = {
     contents: [
       {
         parts: [
@@ -302,15 +416,64 @@ async function handleAnalyzeAudio(req, res) {
     },
   };
 
-  try {
-    const out = await callGeminiWithFallback({ apiKey, preferredModel: model, payload });
-    const cleaned = out.rawText.replace(/^```json\s*/i, "").replace(/```$/i, "").trim();
-    const parsed = JSON.parse(cleaned);
-    const plan = normalizePlan(parsed, duration);
-    sendJson(res, 200, { ok: true, model: out.model, ms: out.ms, plan });
-  } catch (err) {
-    sendJson(res, 502, { ok: false, error: `Gagal analisis Gemini: ${err.message}` });
+  // Jalankan transkrip force-aligned (word-level timestamps) & Sutradara AI secara paralel!
+  const [trResult, dirResult] = await Promise.allSettled([
+    callGeminiTranscribeWords({ apiKey, audioBase64, mimeType, duration }),
+    callGeminiWithFallback({ apiKey, preferredModel: model, payload: directorPayload }),
+  ]);
+
+  if (trResult.status === "rejected" && dirResult.status === "rejected") {
+    sendJson(res, 502, {
+      ok: false,
+      error: `Gagal analisis Gemini: ${dirResult.reason?.message || trResult.reason?.message}`,
+    });
+    return;
   }
+
+  let plan = normalizePlan({}, duration);
+  let directorModel = "";
+  if (dirResult.status === "fulfilled") {
+    try {
+      const cleaned = dirResult.value.rawText.replace(/^```json\s*/i, "").replace(/```$/i, "").trim();
+      plan = normalizePlan(JSON.parse(cleaned), duration);
+      directorModel = dirResult.value.model;
+    } catch (err) {
+      console.warn("JSON Sutradara AI gagal diparse:", err.message);
+    }
+  }
+
+  let timingSource = "align_fallback";
+  let transcribeModel = "";
+  if (trResult.status === "fulfilled") {
+    plan.transcript = trResult.value.transcript || plan.transcript;
+    plan.words = trResult.value.words;
+    plan.captions = captionsFromWords(trResult.value.words);
+    timingSource = "word_timestamps";
+    transcribeModel = trResult.value.model;
+
+    // Geser otomatis kartu harga & CTA agar terkunci tepat ke kata asli dari word_info!
+    const findWord = (re) => plan.words.find((w) => re.test(w[0]));
+    const wPromo = findWord(/promo|seratus|100/i);
+    const wCta = findWord(/buruan|cek/i);
+    if (plan.price && wPromo) {
+      plan.price.start = wPromo[1];
+      plan.price.end = wCta ? Math.max(wPromo[1] + 0.8, wCta[1]) : Math.min(duration, wPromo[1] + 2.0);
+    }
+    if (plan.cta && wCta) {
+      plan.cta.start = wCta[1];
+      plan.cta.end = duration;
+    }
+  }
+
+  sendJson(res, 200, {
+    ok: true,
+    model: directorModel || transcribeModel,
+    transcribeModel,
+    timingSource,
+    ms: Date.now() - tAll,
+    plan,
+    transcribeWarning: trResult.status === "rejected" ? trResult.reason?.message : "",
+  });
 }
 
 const MIME = {
@@ -382,7 +545,13 @@ const server = http.createServer((req, res) => {
 
   if (url.pathname === "/api/config" && req.method === "GET") {
     const { apiKey, model } = getGeminiConfig();
-    sendJson(res, 200, { ok: true, geminiReady: Boolean(apiKey), model: lastWorkingModel || model, fallbackChain: FALLBACK_MODELS });
+    sendJson(res, 200, {
+      ok: true,
+      geminiReady: Boolean(apiKey),
+      model: lastWorkingModel || model,
+      transcribeModel: lastWorkingTranscribeModel || TRANSCRIBE_MODELS[0],
+      fallbackChain: FALLBACK_MODELS,
+    });
     return;
   }
 
@@ -408,6 +577,7 @@ const server = http.createServer((req, res) => {
 server.listen(PORT, HOST, () => {
   const { apiKey, model } = getGeminiConfig();
   console.log(`Promo Motion berjalan di http://${HOST}:${PORT}`);
+  console.log(`Transcribe Word-Level: ${TRANSCRIBE_MODELS.join(" -> ")}`);
   console.log(`Gemini AI Director (.env): ${apiKey ? `SIAP (prioritas: ${model}, fallback otomatis aktif)` : "BELUM DIISI — pakai demo/manual atau isi .env"}`);
   console.log("Tekan Ctrl+C untuk berhenti.");
 });
