@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Promo Motion — Studio Video Promo Otomatis (Foto & Video AI)</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2338bdf8'/%3E%3Ctext x='32' y='41' text-anchor='middle' font-family='Arial,sans-serif' font-size='26' font-weight='800' fill='%23061224'%3EPM%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="vendor/fonts/sub/fonts.css" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo-dot">PM</div>
+      <div>
+        <h1>Promo Motion</h1>
+        <p>Foto produk & video mentah → MP4 motion graphics · Render 100% di browser</p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <span id="geminiStatusChip" class="chip-warn">Gemini .env: Cek...</span>
+      <span class="chip-free">Render Lokal: Rp0</span>
+    </div>
+  </header>
+
+  <nav class="mode-bar" aria-label="Pilih mode studio">
+    <button id="modeVideoBtn" class="mode-tab active" data-mode="video" type="button">
+      🎬 Mode Video (AI Editor)
+      <small>Upload video Flow / HP → auto caption, zoom & CTA</small>
+    </button>
+    <button id="modePhotoBtn" class="mode-tab" data-mode="photo" type="button">
+      🛍️ Mode Foto Produk
+      <small>Foto + harga → video promo otomatis</small>
+    </button>
+  </nav>
+
+  <main class="studio">
+    <!-- Panel Editor -->
+    <section class="editor">
+      <!-- ==================== MODE VIDEO ==================== -->
+      <div id="videoEditorGroup" class="editor-group">
+        <div class="card">
+          <div class="section-head">
+            <h2><span class="step-num">1</span> Video Sumber & AI Director</h2>
+            <span id="videoMetaBadge" class="hint">Belum ada video</span>
+          </div>
+
+          <div class="upload-row">
+            <button id="loadSampleVideoBtn" class="btn secondary" type="button">▶ Muat Video Contoh (Flow)</button>
+            <label class="btn primary file-btn">
+              + Upload Video MP4 / MOV
+              <input id="videoFileInput" type="file" accept="video/*" hidden />
+            </label>
+          </div>
+
+          <label class="field">
+            <span>Petunjuk produk untuk AI (opsional)</span>
+            <input id="inpVideoHint" type="text" maxlength="80" placeholder="Contoh: Earbuds ANC promo 100rb-an, baterai 12 jam" />
+          </label>
+
+          <div class="upload-row">
+            <button id="analyzeAiBtn" class="btn secondary" type="button">✨ Analisis Otomatis dengan Gemini AI</button>
+            <span id="aiStatusText" class="hint"></span>
+          </div>
+
+          <p class="hint">
+            Kunci API dibaca lokal dari <code>promo-motion/.env</code> (<code>GEMINI_API_KEY</code>) oleh server Node — tidak pernah dikirim ke browser. Video tetap dirender 100% lokal di browser.
+          </p>
+        </div>
+
+        <div class="card">
+          <div class="section-head">
+            <h2><span class="step-num">2</span> Efek Motion & Overlay</h2>
+          </div>
+
+          <div class="toggle-grid">
+            <label class="toggle-chip"><input id="chkVidZoom" type="checkbox" checked /> Auto Punch-Zoom</label>
+            <label class="toggle-chip"><input id="chkVidCaptions" type="checkbox" checked /> Caption Kata Kunci</label>
+            <label class="toggle-chip"><input id="chkVidCallouts" type="checkbox" checked /> Callout & Kartu Harga</label>
+            <label class="toggle-chip"><input id="chkVidCta" type="checkbox" checked /> CTA + Kursor Klik</label>
+            <label class="toggle-chip"><input id="chkVidSfx" type="checkbox" checked /> SFX Sintetis</label>
+          </div>
+
+          <div class="grid2">
+            <label class="field">
+              <span>Watermark akun (opsional)</span>
+              <input id="inpVidWatermark" type="text" maxlength="28" placeholder="@tokokamu" />
+            </label>
+            <label class="field">
+              <span>Volume audio asli (<span id="origVolLabel">100%</span>)</span>
+              <input id="inpOrigVol" type="range" min="0" max="1.2" step="0.05" value="1" />
+            </label>
+          </div>
+
+          <div class="grid2">
+            <label class="field">
+              <span>Teks tombol CTA</span>
+              <input id="inpVidCtaText" type="text" maxlength="28" placeholder="Cek Promo Sekarang" />
+            </label>
+            <label class="field">
+              <span>Subteks CTA</span>
+              <input id="inpVidCtaSub" type="text" maxlength="44" placeholder="Klik keranjang sebelum stok habis" />
+            </label>
+          </div>
+
+          <div class="field">
+            <div class="section-head">
+              <span>Caption sinkron ucapan (karaoke ai-konten)</span>
+              <div class="upload-row">
+                <button id="resyncSpeechBtn" class="btn ghost small-btn" type="button" title="Kunci ulang waktu kata ke jeda suara asli (lokal Rp0)">⚡ Sinkronkan ke Suara</button>
+                <button id="addCapBtn" class="btn ghost small-btn" type="button">+ Tambah</button>
+              </div>
+            </div>
+            <div id="captionList" class="caption-list"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== MODE FOTO PRODUK ==================== -->
+      <div id="photoEditorGroup" class="editor-group" hidden>
+        <div class="card preset-bar">
+          <div class="section-head">
+            <span class="step-label">CONTOH CEPAT</span>
+            <span class="hint">Langsung coba tanpa upload foto</span>
+          </div>
+          <div id="presetList" class="chip-row"></div>
+        </div>
+
+        <div class="card">
+          <div class="section-head">
+            <h2><span class="step-num">1</span> Data Produk & Foto</h2>
+          </div>
+
+          <label class="field">
+            <span>Foto produk (1–5 gambar)</span>
+            <div class="upload-row">
+              <label class="btn secondary file-btn">
+                + Tambah Foto
+                <input id="photoInput" type="file" accept="image/*" multiple hidden />
+              </label>
+              <button id="clearPhotosBtn" class="btn ghost" type="button">Reset</button>
+            </div>
+          </label>
+          <div id="photoStrip" class="photo-strip"></div>
+
+          <div class="grid2">
+            <label class="field">
+              <span>Label atas (hook)</span>
+              <input id="inpBadge" type="text" maxlength="28" placeholder="FLASH SALE HARI INI" />
+            </label>
+            <label class="field">
+              <span>Watermark akun (opsional)</span>
+              <input id="inpWatermark" type="text" maxlength="28" placeholder="@tokokamu" />
+            </label>
+          </div>
+
+          <label class="field">
+            <span>Nama produk</span>
+            <input id="inpName" type="text" maxlength="46" placeholder="NovaBuds Pro ANC" />
+          </label>
+
+          <label class="field">
+            <span>Subjudul singkat</span>
+            <input id="inpSubtitle" type="text" maxlength="60" placeholder="Suara studio di saku kamu" />
+          </label>
+
+          <div class="field">
+            <span>Keunggulan utama (tiap poin jadi 1 adegan)</span>
+            <div class="bullet-list">
+              <input id="inpFeat1" type="text" maxlength="54" placeholder="Keunggulan 1" />
+              <input id="inpFeat2" type="text" maxlength="54" placeholder="Keunggulan 2" />
+              <input id="inpFeat3" type="text" maxlength="54" placeholder="Keunggulan 3" />
+            </div>
+          </div>
+
+          <div class="grid2">
+            <label class="field">
+              <span>Harga normal (coret)</span>
+              <input id="inpPriceNormal" type="number" min="0" step="1000" placeholder="249000" />
+            </label>
+            <label class="field">
+              <span>Harga promo</span>
+              <input id="inpPricePromo" type="number" min="0" step="1000" placeholder="99000" />
+            </label>
+          </div>
+          <div id="discountHint" class="discount-pill" hidden></div>
+
+          <div class="grid2">
+            <label class="field">
+              <span>Teks tombol CTA</span>
+              <input id="inpCta" type="text" maxlength="28" placeholder="Checkout Sekarang" />
+            </label>
+            <label class="field">
+              <span>Catatan kecil CTA</span>
+              <input id="inpCtaNote" type="text" maxlength="48" placeholder="Gratis ongkir hari ini" />
+            </label>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="section-head">
+            <h2><span class="step-num">2</span> Audio & Efek Suara</h2>
+          </div>
+          <div id="audioGroup" class="seg-group audio-modes">
+            <button class="seg-btn active" data-audio="sfx" type="button">Beat + SFX Otomatis</button>
+            <button class="seg-btn" data-audio="custom" type="button">Upload Musik / VO</button>
+            <button class="seg-btn" data-audio="mute" type="button">Tanpa Suara</button>
+          </div>
+          <div id="customAudioBox" class="upload-row" hidden>
+            <label class="btn secondary file-btn">
+              Pilih MP3 / WAV / M4A
+              <input id="audioFileInput" type="file" accept="audio/*" hidden />
+            </label>
+            <span id="audioFileName" class="hint">Belum ada file audio</span>
+          </div>
+          <p class="hint">SFX sintetis dibuat langsung di browser dari <code>lib/sfx-bank.js</code> (bebas hak cipta, 0 KB).</p>
+        </div>
+      </div>
+
+      <!-- ==================== GAYA & FORMAT (DIPAKAI BERSAMA) ==================== -->
+      <div class="card">
+        <div class="section-head">
+          <h2><span class="step-num">3</span> Pilih Gaya & Format</h2>
+        </div>
+
+        <div id="styleGrid" class="style-grid"></div>
+
+        <div class="grid2 format-row">
+          <div class="field">
+            <span>Rasio video</span>
+            <div id="ratioGroup" class="seg-group"></div>
+          </div>
+          <div id="durationField" class="field" hidden>
+            <span>Durasi (mode foto)</span>
+            <div id="durationGroup" class="seg-group">
+              <button class="seg-btn active" data-dur="15" type="button">15 dtk</button>
+              <button class="seg-btn" data-dur="30" type="button">30 dtk</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Panel Preview & Render (Sticky di Desktop) -->
+    <aside class="preview-col">
+      <div class="card preview-card">
+        <div class="section-head">
+          <h2><span class="step-num">4</span> Pratinjau & Unduh MP4</h2>
+          <span id="sceneBadge" class="hint">Hook</span>
+        </div>
+
+        <div class="canvas-stage">
+          <canvas id="previewCanvas" width="720" height="1280"></canvas>
+        </div>
+
+        <div class="transport">
+          <button id="playBtn" class="btn secondary icon-btn" type="button" title="Putar / Jeda">⏸</button>
+          <button id="muteBtn" class="btn secondary icon-btn" type="button" title="Suara video">🔇</button>
+          <input id="scrubber" type="range" min="0" max="16" step="0.02" value="0" />
+          <span id="timeLabel" class="time-label">0.0 / 16s</span>
+        </div>
+
+        <div id="sceneTimeline" class="scene-pills"></div>
+
+        <div class="export-row">
+          <select id="resSelect" aria-label="Resolusi">
+            <option value="720">720p (Cepat)</option>
+            <option value="1080">1080p (HD)</option>
+          </select>
+          <button id="renderBtn" class="btn primary export-btn" type="button">Render & Unduh MP4</button>
+        </div>
+
+        <div id="progressBox" class="progress-box" hidden>
+          <div class="progress-track"><div id="progressFill" class="progress-fill"></div></div>
+          <span id="progressText" class="hint">Menyiapkan render...</span>
+        </div>
+
+        <div id="downloadBox" class="download-box" hidden>
+          <video id="resultVideo" controls playsinline></video>
+          <a id="downloadLink" class="btn primary" download="promo.mp4">Unduh Video MP4</a>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

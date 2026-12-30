@@ -1,0 +1,946 @@
+import { PROMO_STYLES, RATIOS, SAMPLE_PRESETS, getStyleById, getRatioSpec, loadStyleFonts } from "./promo-styles.js";
+import { buildPromoTimeline, calcDiscountPct, renderPromoFrame, exportPromoMp4 } from "./promo-engine.js";
+import {
+  SAMPLE_VIDEO_URL,
+  SAMPLE_VIDEO_PLAN,
+  clonePlan,
+  buildFallbackPlan,
+  renderVideoFrame,
+  extractAudioForAi,
+  detectFineSpeechRegions,
+  alignTranscriptToSpeech,
+  wordsFromCaptions,
+  exportVideoMp4,
+} from "./video-mode.js";
+import { decodeFile } from "./lib/audio.js";
+
+const state = {
+  mode: "video", // "video" | "photo"
+  geminiReady: false,
+  geminiModel: "gemini-3.1-flash-lite",
+
+  // Shared
+  styleId: "tech-launch",
+  ratio: "9:16",
+  rendering: false,
+  lastBlobUrl: null,
+
+  // Mode Foto Produk
+  presetId: SAMPLE_PRESETS[0].id,
+  duration: 15,
+  audioMode: "sfx",
+  customAudioBuffer: null,
+  customAudioName: "",
+  photos: [],
+  badge: "",
+  watermark: "",
+  name: "",
+  subtitle: "",
+  features: ["", "", ""],
+  priceNormal: 0,
+  pricePromo: 0,
+  cta: "",
+  ctaNote: "",
+  playing: true,
+  playTime: 0,
+
+  // Mode Video (AI Editor)
+  videoUrl: "",
+  videoBlob: null,
+  videoName: "",
+  videoDuration: 16,
+  videoMuted: true,
+  videoPlan: clonePlan(SAMPLE_VIDEO_PLAN),
+  vidWatermark: "@novatech.id",
+  vidZoom: true,
+  vidCaptions: true,
+  vidCallouts: true,
+  vidCta: true,
+  vidSfx: true,
+  origVolume: 1.0,
+  analyzing: false,
+};
+
+const els = {
+  geminiStatusChip: document.getElementById("geminiStatusChip"),
+  modeVideoBtn: document.getElementById("modeVideoBtn"),
+  modePhotoBtn: document.getElementById("modePhotoBtn"),
+  videoEditorGroup: document.getElementById("videoEditorGroup"),
+  photoEditorGroup: document.getElementById("photoEditorGroup"),
+  durationField: document.getElementById("durationField"),
+
+  // Video controls
+  videoMetaBadge: document.getElementById("videoMetaBadge"),
+  loadSampleVideoBtn: document.getElementById("loadSampleVideoBtn"),
+  videoFileInput: document.getElementById("videoFileInput"),
+  inpVideoHint: document.getElementById("inpVideoHint"),
+  analyzeAiBtn: document.getElementById("analyzeAiBtn"),
+  aiStatusText: document.getElementById("aiStatusText"),
+  chkVidZoom: document.getElementById("chkVidZoom"),
+  chkVidCaptions: document.getElementById("chkVidCaptions"),
+  chkVidCallouts: document.getElementById("chkVidCallouts"),
+  chkVidCta: document.getElementById("chkVidCta"),
+  chkVidSfx: document.getElementById("chkVidSfx"),
+  inpVidWatermark: document.getElementById("inpVidWatermark"),
+  inpOrigVol: document.getElementById("inpOrigVol"),
+  origVolLabel: document.getElementById("origVolLabel"),
+  inpVidCtaText: document.getElementById("inpVidCtaText"),
+  inpVidCtaSub: document.getElementById("inpVidCtaSub"),
+  addCapBtn: document.getElementById("addCapBtn"),
+  resyncSpeechBtn: document.getElementById("resyncSpeechBtn"),
+  captionList: document.getElementById("captionList"),
+
+  // Photo controls
+  presetList: document.getElementById("presetList"),
+  photoInput: document.getElementById("photoInput"),
+  clearPhotosBtn: document.getElementById("clearPhotosBtn"),
+  photoStrip: document.getElementById("photoStrip"),
+  inpBadge: document.getElementById("inpBadge"),
+  inpWatermark: document.getElementById("inpWatermark"),
+  inpName: document.getElementById("inpName"),
+  inpSubtitle: document.getElementById("inpSubtitle"),
+  inpFeat1: document.getElementById("inpFeat1"),
+  inpFeat2: document.getElementById("inpFeat2"),
+  inpFeat3: document.getElementById("inpFeat3"),
+  inpPriceNormal: document.getElementById("inpPriceNormal"),
+  inpPricePromo: document.getElementById("inpPricePromo"),
+  discountHint: document.getElementById("discountHint"),
+  inpCta: document.getElementById("inpCta"),
+  inpCtaNote: document.getElementById("inpCtaNote"),
+  styleGrid: document.getElementById("styleGrid"),
+  ratioGroup: document.getElementById("ratioGroup"),
+  durationGroup: document.getElementById("durationGroup"),
+  audioGroup: document.getElementById("audioGroup"),
+  customAudioBox: document.getElementById("customAudioBox"),
+  audioFileInput: document.getElementById("audioFileInput"),
+  audioFileName: document.getElementById("audioFileName"),
+
+  // Preview & export
+  previewCanvas: document.getElementById("previewCanvas"),
+  sceneBadge: document.getElementById("sceneBadge"),
+  playBtn: document.getElementById("playBtn"),
+  muteBtn: document.getElementById("muteBtn"),
+  scrubber: document.getElementById("scrubber"),
+  timeLabel: document.getElementById("timeLabel"),
+  sceneTimeline: document.getElementById("sceneTimeline"),
+  resSelect: document.getElementById("resSelect"),
+  renderBtn: document.getElementById("renderBtn"),
+  progressBox: document.getElementById("progressBox"),
+  progressFill: document.getElementById("progressFill"),
+  progressText: document.getElementById("progressText"),
+  downloadBox: document.getElementById("downloadBox"),
+  resultVideo: document.getElementById("resultVideo"),
+  downloadLink: document.getElementById("downloadLink"),
+};
+
+const ctx = els.previewCanvas.getContext("2d", { alpha: false });
+const sourceVideo = document.createElement("video");
+sourceVideo.playsInline = true;
+sourceVideo.loop = true;
+sourceVideo.muted = true;
+sourceVideo.crossOrigin = "anonymous";
+sourceVideo.preload = "auto";
+
+let timeline = null;
+let lastFrameTs = 0;
+
+function loadImageBitmapFromUrl(url) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = async () => {
+      try {
+        resolve(typeof createImageBitmap === "function" ? await createImageBitmap(img) : img);
+      } catch {
+        resolve(img);
+      }
+    };
+    img.onerror = () => reject(new Error("Gambar gagal dimuat"));
+    img.src = url;
+  });
+}
+
+async function checkGeminiConfig() {
+  try {
+    const res = await fetch("/api/config");
+    const data = await res.json();
+    state.geminiReady = Boolean(data.geminiReady);
+    state.geminiModel = data.model || "gemini-3.1-flash-lite";
+    if (state.geminiReady) {
+      els.geminiStatusChip.className = "chip-free";
+      els.geminiStatusChip.textContent = `Gemini .env: Siap (${state.geminiModel})`;
+    } else {
+      els.geminiStatusChip.className = "chip-warn";
+      els.geminiStatusChip.textContent = "Gemini .env: Belum diisi (mode demo)";
+    }
+  } catch {
+    els.geminiStatusChip.className = "chip-warn";
+    els.geminiStatusChip.textContent = "Gemini .env: Offline";
+  }
+}
+
+function getPromoData() {
+  return {
+    styleId: state.styleId,
+    badge: state.badge,
+    watermark: state.watermark,
+    name: state.name,
+    subtitle: state.subtitle,
+    features: state.features,
+    priceNormal: state.priceNormal,
+    pricePromo: state.pricePromo,
+    cta: state.cta,
+    ctaNote: state.ctaNote,
+    bitmaps: state.photos.map((p) => p.bitmap),
+  };
+}
+
+function getVideoOpts() {
+  return {
+    styleId: state.styleId,
+    watermark: state.vidWatermark,
+    enableZoom: state.vidZoom,
+    enableCaptions: state.vidCaptions,
+    enableCallouts: state.vidCallouts,
+    enableCta: state.vidCta,
+    enableSfx: state.vidSfx,
+    origVolume: state.origVolume,
+  };
+}
+
+function rebuildTimeline() {
+  timeline = buildPromoTimeline(getPromoData(), state.duration);
+  if (state.mode === "photo") {
+    els.scrubber.max = String(state.duration);
+    if (state.playTime >= state.duration) state.playTime = 0;
+  }
+  updateDiscountHint();
+  renderScenePills();
+}
+
+function updateCanvasSize() {
+  const { width, height } = getRatioSpec(state.ratio, false);
+  els.previewCanvas.width = width;
+  els.previewCanvas.height = height;
+}
+
+function updateDiscountHint() {
+  const pct = calcDiscountPct(state.priceNormal, state.pricePromo);
+  if (pct > 0) {
+    els.discountHint.hidden = false;
+    els.discountHint.textContent = `Otomatis dihitung: HEMAT ${pct}% (akan ditampilkan di adegan harga)`;
+  } else {
+    els.discountHint.hidden = true;
+  }
+}
+
+function setMode(nextMode) {
+  state.mode = nextMode;
+  const isVideo = nextMode === "video";
+  els.modeVideoBtn.classList.toggle("active", isVideo);
+  els.modePhotoBtn.classList.toggle("active", !isVideo);
+  els.videoEditorGroup.hidden = !isVideo;
+  els.photoEditorGroup.hidden = isVideo;
+  els.durationField.hidden = isVideo;
+  els.muteBtn.hidden = !isVideo;
+
+  if (isVideo) {
+    els.scrubber.max = String(state.videoDuration || 16);
+    if (state.playing && sourceVideo.src) {
+      sourceVideo.play().catch(() => {});
+    }
+  } else {
+    sourceVideo.pause();
+    els.scrubber.max = String(state.duration);
+  }
+  renderScenePills();
+}
+
+function renderPresets() {
+  els.presetList.innerHTML = "";
+  SAMPLE_PRESETS.forEach((p) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `chip-btn ${state.presetId === p.id ? "active" : ""}`;
+    btn.textContent = p.label;
+    btn.addEventListener("click", () => applyPreset(p));
+    els.presetList.appendChild(btn);
+  });
+}
+
+function renderStyles() {
+  els.styleGrid.innerHTML = "";
+  PROMO_STYLES.forEach((st) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `style-card ${state.styleId === st.id ? "active" : ""}`;
+    const sw = document.createElement("div");
+    sw.className = "swatch";
+    st.previewSwatch.forEach((hex) => {
+      const s = document.createElement("span");
+      s.style.background = hex;
+      sw.appendChild(s);
+    });
+    const title = document.createElement("strong");
+    title.textContent = st.name;
+    const sub = document.createElement("small");
+    sub.textContent = st.tagline;
+    btn.append(sw, title, sub);
+    btn.addEventListener("click", async () => {
+      state.styleId = st.id;
+      await loadStyleFonts(st);
+      renderStyles();
+      rebuildTimeline();
+    });
+    els.styleGrid.appendChild(btn);
+  });
+}
+
+function renderRatios() {
+  els.ratioGroup.innerHTML = "";
+  RATIOS.forEach((r) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `seg-btn ${state.ratio === r.id ? "active" : ""}`;
+    btn.textContent = r.label;
+    btn.title = r.hint;
+    btn.addEventListener("click", () => {
+      state.ratio = r.id;
+      updateCanvasSize();
+      renderRatios();
+    });
+    els.ratioGroup.appendChild(btn);
+  });
+}
+
+function renderPhotoStrip() {
+  els.photoStrip.innerHTML = "";
+  state.photos.forEach((ph, idx) => {
+    const wrap = document.createElement("div");
+    wrap.className = "photo-thumb";
+    const img = document.createElement("img");
+    img.src = ph.url;
+    img.alt = ph.name || `Foto ${idx + 1}`;
+    const del = document.createElement("button");
+    del.type = "button";
+    del.textContent = "×";
+    del.title = "Hapus foto";
+    del.addEventListener("click", () => {
+      state.photos.splice(idx, 1);
+      renderPhotoStrip();
+      rebuildTimeline();
+    });
+    wrap.append(img, del);
+    els.photoStrip.appendChild(wrap);
+  });
+}
+
+function sceneLabel(sc) {
+  if (sc.kind === "hook") return "Hook";
+  if (sc.kind === "feature") return `Poin ${sc.index}`;
+  if (sc.kind === "price") return "Harga";
+  return "CTA";
+}
+
+function renderScenePills() {
+  els.sceneTimeline.innerHTML = "";
+  if (state.mode === "video") {
+    const caps = state.videoPlan.captions || [];
+    caps.forEach((c, i) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "scene-pill";
+      btn.textContent = `${c.start.toFixed(1)}s · ${(c.highlight || c.text).slice(0, 14)}`;
+      btn.addEventListener("click", () => {
+        sourceVideo.currentTime = c.start + 0.15;
+        els.scrubber.value = String(c.start + 0.15);
+      });
+      els.sceneTimeline.appendChild(btn);
+    });
+    if (state.videoPlan.cta) {
+      const cBtn = document.createElement("button");
+      cBtn.type = "button";
+      cBtn.className = "scene-pill";
+      cBtn.textContent = `CTA · ${state.videoPlan.cta.start.toFixed(1)}s`;
+      cBtn.addEventListener("click", () => {
+        sourceVideo.currentTime = state.videoPlan.cta.start + 0.35;
+      });
+      els.sceneTimeline.appendChild(cBtn);
+    }
+    return;
+  }
+
+  if (!timeline) return;
+  timeline.scenes.forEach((sc, i) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "scene-pill";
+    btn.dataset.idx = String(i);
+    btn.textContent = `${sceneLabel(sc)} · ${sc.start.toFixed(1)}s`;
+    btn.addEventListener("click", () => {
+      state.playTime = sc.start + 0.45;
+      els.scrubber.value = String(state.playTime);
+    });
+    els.sceneTimeline.appendChild(btn);
+  });
+}
+
+function renderCaptionEditor() {
+  els.captionList.innerHTML = "";
+  (state.videoPlan.captions || []).forEach((cap, idx) => {
+    const row = document.createElement("div");
+    row.className = "caption-row";
+
+    const sInp = document.createElement("input");
+    sInp.type = "number";
+    sInp.step = "0.01";
+    sInp.min = "0";
+    sInp.value = String(cap.start);
+    sInp.title = "Detik mulai";
+    sInp.addEventListener("input", () => {
+      cap.start = Math.max(0, Number(sInp.value) || 0);
+      state.videoPlan.words = wordsFromCaptions(state.videoPlan.captions);
+      renderScenePills();
+    });
+
+    const eInp = document.createElement("input");
+    eInp.type = "number";
+    eInp.step = "0.01";
+    eInp.min = "0.2";
+    eInp.value = String(cap.end);
+    eInp.title = "Detik selesai";
+    eInp.addEventListener("input", () => {
+      cap.end = Math.max(cap.start + 0.2, Number(eInp.value) || cap.start + 1);
+      state.videoPlan.words = wordsFromCaptions(state.videoPlan.captions);
+    });
+
+    const tInp = document.createElement("input");
+    tInp.type = "text";
+    tInp.className = "cap-text";
+    tInp.value = cap.text;
+    tInp.placeholder = "Teks caption";
+    tInp.addEventListener("input", () => {
+      cap.text = tInp.value;
+      state.videoPlan.words = wordsFromCaptions(state.videoPlan.captions);
+    });
+
+    const hInp = document.createElement("input");
+    hInp.type = "text";
+    hInp.className = "cap-hl";
+    hInp.value = cap.highlight || "";
+    hInp.placeholder = "Kata aksen";
+    hInp.addEventListener("input", () => {
+      cap.highlight = hInp.value;
+      renderScenePills();
+    });
+
+    const del = document.createElement("button");
+    del.type = "button";
+    del.className = "cap-del";
+    del.textContent = "×";
+    del.title = "Hapus caption";
+    del.addEventListener("click", () => {
+      state.videoPlan.captions.splice(idx, 1);
+      state.videoPlan.words = wordsFromCaptions(state.videoPlan.captions);
+      renderCaptionEditor();
+      renderScenePills();
+    });
+
+    row.append(sInp, eInp, tInp, hInp, del);
+    els.captionList.appendChild(row);
+  });
+}
+
+function syncVideoInputs() {
+  els.inpVidWatermark.value = state.vidWatermark || "";
+  els.inpOrigVol.value = String(state.origVolume);
+  els.origVolLabel.textContent = `${Math.round(state.origVolume * 100)}%`;
+  els.inpVidCtaText.value = state.videoPlan.cta?.text || "";
+  els.inpVidCtaSub.value = state.videoPlan.cta?.subtext || "";
+  renderCaptionEditor();
+  renderScenePills();
+}
+
+async function loadVideoSource(url, blob, name, plan = null) {
+  state.videoUrl = url;
+  state.videoBlob = blob;
+  state.videoName = name;
+  sourceVideo.src = url;
+  sourceVideo.load();
+
+  await new Promise((resolve, reject) => {
+    const onReady = () => {
+      sourceVideo.removeEventListener("error", onErr);
+      resolve();
+    };
+    const onErr = () => {
+      sourceVideo.removeEventListener("loadedmetadata", onReady);
+      reject(new Error("Video gagal dimuat di browser."));
+    };
+    if (sourceVideo.readyState >= 1) return resolve();
+    sourceVideo.addEventListener("loadedmetadata", onReady, { once: true });
+    sourceVideo.addEventListener("error", onErr, { once: true });
+  });
+
+  state.videoDuration = sourceVideo.duration || 16;
+  els.scrubber.max = String(state.videoDuration);
+  els.videoMetaBadge.textContent = `${name} · ${state.videoDuration.toFixed(1)}s (${sourceVideo.videoWidth}×${sourceVideo.videoHeight})`;
+
+  if (plan) {
+    state.videoPlan = clonePlan(plan);
+    state.videoPlan.duration = state.videoDuration;
+  } else {
+    state.videoPlan = buildFallbackPlan(state.videoDuration, els.inpVideoHint.value);
+  }
+  syncVideoInputs();
+
+  sourceVideo.currentTime = 0.4;
+  if (state.mode === "video" && state.playing) {
+    sourceVideo.play().catch(() => {});
+  }
+}
+
+async function resyncPlanToVideoSpeech(customTranscript = "") {
+  if (!state.videoBlob) return null;
+  const fine = await detectFineSpeechRegions(state.videoBlob);
+  const text =
+    customTranscript ||
+    state.videoPlan.transcript ||
+    (state.videoPlan.captions || []).map((c) => c.text).join(" ");
+  const aligned = alignTranscriptToSpeech(text, fine.speechRegions, fine.duration);
+  if (aligned.words.length) {
+    state.videoPlan.transcript = text;
+    state.videoPlan.words = aligned.words;
+    state.videoPlan.captions = aligned.captions;
+    // Geser kartu harga & CTA agar otomatis mengikuti kata yang terdeteksi
+    const findWordTime = (re) => aligned.words.find((w) => re.test(w[0]));
+    const wBaterai = findWordTime(/baterai|12|dua/i);
+    const wBass = findWordTime(/bass/i);
+    const wPromo = findWordTime(/promo|seratus|100/i);
+    const wCta = findWordTime(/buruan|cek/i);
+    if (state.videoPlan.price && wPromo) {
+      state.videoPlan.price.start = wPromo[1];
+      state.videoPlan.price.end = wCta ? Math.max(wPromo[1] + 0.8, wCta[1]) : Math.min(fine.duration, wPromo[1] + 2.2);
+    }
+    if (state.videoPlan.cta && wCta) {
+      state.videoPlan.cta.start = wCta[1];
+      state.videoPlan.cta.end = fine.duration;
+    }
+    if (state.videoPlan.callouts && state.videoPlan.callouts.length >= 4 && wBaterai && wBass && wPromo) {
+      state.videoPlan.callouts[2].start = wBaterai[1];
+      state.videoPlan.callouts[2].end = wBass[1];
+      state.videoPlan.callouts[3].start = wBass[1];
+      state.videoPlan.callouts[3].end = wPromo[1];
+    }
+  }
+  syncVideoInputs();
+  return aligned;
+}
+
+async function loadSampleFlowVideo() {
+  els.aiStatusText.textContent = "Memuat video Flow & menyinkronkan subtitle ke suara asli...";
+  try {
+    const res = await fetch(SAMPLE_VIDEO_URL);
+    if (!res.ok) throw new Error("File sample tidak ditemukan.");
+    const blob = await res.blob();
+    await loadVideoSource(SAMPLE_VIDEO_URL, blob, "demo-earbuds-ugc.mp4", SAMPLE_VIDEO_PLAN);
+    const aligned = await resyncPlanToVideoSpeech(SAMPLE_VIDEO_PLAN.transcript);
+    els.aiStatusText.textContent = `Tersinkron ke ${aligned.regionCount} segmen suara asli (${aligned.words.length} kata karaoke ala ai-konten).`;
+  } catch (err) {
+    els.aiStatusText.textContent = `Gagal memuat sample: ${err.message}`;
+  }
+}
+
+async function analyzeCurrentVideoWithGemini() {
+  if (state.analyzing || !state.videoBlob) {
+    els.aiStatusText.textContent = "Muat atau upload video terlebih dahulu.";
+    return;
+  }
+  state.analyzing = true;
+  els.analyzeAiBtn.disabled = true;
+  els.aiStatusText.textContent = "Mengekstrak audio 16 kHz & mendeteksi jeda suara (ai-konten)...";
+
+  try {
+    const extracted = await extractAudioForAi(state.videoBlob);
+    const speechInfo = `${extracted.speechRegions.length} segmen suara terdeteksi`;
+
+    if (!state.geminiReady) {
+      els.aiStatusText.textContent = `${speechInfo}. GEMINI_API_KEY di .env belum diisi.`;
+      return;
+    }
+
+    els.aiStatusText.textContent = `${speechInfo}. Mengirim audio ke Gemini (fallback otomatis aktif, maks 45d)...`;
+    const res = await fetch("/api/analyze-audio", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        audioBase64: extracted.audioBase64,
+        mimeType: extracted.mimeType,
+        duration: extracted.duration,
+        productHint: els.inpVideoHint.value.trim(),
+      }),
+      signal: AbortSignal.timeout(45000),
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok) throw new Error(data.error || "Analisis gagal");
+
+    state.geminiModel = data.model || state.geminiModel;
+    els.geminiStatusChip.className = "chip-free";
+    els.geminiStatusChip.textContent = `Gemini .env: Siap (${state.geminiModel})`;
+
+    const plan = data.plan;
+    const rawText = plan.transcript || (plan.captions || []).map((c) => c.text).join(" ");
+    const aligned = alignTranscriptToSpeech(rawText, extracted.speechRegions, extracted.duration);
+    plan.words = aligned.words;
+    plan.captions = aligned.captions.length ? aligned.captions : plan.captions;
+    state.videoPlan = plan;
+    syncVideoInputs();
+    sourceVideo.currentTime = 0;
+    els.aiStatusText.textContent = `Selesai via ${data.model} (${(data.ms / 1000).toFixed(1)}d)! ${aligned.words.length} kata disinkronkan ke ${aligned.regionCount} segmen suara asli.`;
+  } catch (err) {
+    const msg = err.name === "TimeoutError" ? "Request timeout (>45s) — coba klik lagi." : err.message;
+    els.aiStatusText.textContent = `Gagal: ${msg}`;
+  } finally {
+    state.analyzing = false;
+    els.analyzeAiBtn.disabled = false;
+  }
+}
+
+function syncInputsFromState() {
+  els.inpBadge.value = state.badge;
+  els.inpWatermark.value = state.watermark;
+  els.inpName.value = state.name;
+  els.inpSubtitle.value = state.subtitle;
+  els.inpFeat1.value = state.features[0] || "";
+  els.inpFeat2.value = state.features[1] || "";
+  els.inpFeat3.value = state.features[2] || "";
+  els.inpPriceNormal.value = state.priceNormal || "";
+  els.inpPricePromo.value = state.pricePromo || "";
+  els.inpCta.value = state.cta;
+  els.inpCtaNote.value = state.ctaNote;
+}
+
+async function applyPreset(preset) {
+  state.presetId = preset.id;
+  state.styleId = preset.styleId;
+  state.badge = preset.badge;
+  state.watermark = preset.watermark;
+  state.name = preset.name;
+  state.subtitle = preset.subtitle;
+  state.features = [...preset.features];
+  state.priceNormal = preset.priceNormal;
+  state.pricePromo = preset.pricePromo;
+  state.cta = preset.cta;
+  state.ctaNote = preset.ctaNote;
+
+  const loaded = [];
+  for (const url of preset.images) {
+    const bitmap = await loadImageBitmapFromUrl(url);
+    loaded.push({ url, bitmap, name: `${preset.label}.svg` });
+  }
+  state.photos = loaded;
+  state.playTime = 0.65;
+
+  await loadStyleFonts(getStyleById(state.styleId));
+  syncInputsFromState();
+  renderPresets();
+  renderStyles();
+  renderPhotoStrip();
+  rebuildTimeline();
+}
+
+function bindTextInputs() {
+  const map = [
+    [els.inpBadge, (v) => (state.badge = v)],
+    [els.inpWatermark, (v) => (state.watermark = v)],
+    [els.inpName, (v) => (state.name = v)],
+    [els.inpSubtitle, (v) => (state.subtitle = v)],
+    [els.inpFeat1, (v) => (state.features[0] = v)],
+    [els.inpFeat2, (v) => (state.features[1] = v)],
+    [els.inpFeat3, (v) => (state.features[2] = v)],
+    [els.inpPriceNormal, (v) => (state.priceNormal = Number(v) || 0)],
+    [els.inpPricePromo, (v) => (state.pricePromo = Number(v) || 0)],
+    [els.inpCta, (v) => (state.cta = v)],
+    [els.inpCtaNote, (v) => (state.ctaNote = v)],
+  ];
+  map.forEach(([el, setter]) => {
+    el.addEventListener("input", () => {
+      setter(el.value);
+      rebuildTimeline();
+    });
+  });
+
+  els.inpVidWatermark.addEventListener("input", () => (state.vidWatermark = els.inpVidWatermark.value));
+  els.inpOrigVol.addEventListener("input", () => {
+    state.origVolume = Number(els.inpOrigVol.value);
+    els.origVolLabel.textContent = `${Math.round(state.origVolume * 100)}%`;
+    sourceVideo.volume = Math.min(1, state.origVolume);
+  });
+  els.inpVidCtaText.addEventListener("input", () => {
+    if (!state.videoPlan.cta) {
+      state.videoPlan.cta = { start: Math.max(0, state.videoDuration - 2.6), end: state.videoDuration, text: "", subtext: "" };
+    }
+    state.videoPlan.cta.text = els.inpVidCtaText.value;
+  });
+  els.inpVidCtaSub.addEventListener("input", () => {
+    if (!state.videoPlan.cta) {
+      state.videoPlan.cta = { start: Math.max(0, state.videoDuration - 2.6), end: state.videoDuration, text: "Cek Sekarang", subtext: "" };
+    }
+    state.videoPlan.cta.subtext = els.inpVidCtaSub.value;
+  });
+
+  els.chkVidZoom.addEventListener("change", () => (state.vidZoom = els.chkVidZoom.checked));
+  els.chkVidCaptions.addEventListener("change", () => (state.vidCaptions = els.chkVidCaptions.checked));
+  els.chkVidCallouts.addEventListener("change", () => (state.vidCallouts = els.chkVidCallouts.checked));
+  els.chkVidCta.addEventListener("change", () => (state.vidCta = els.chkVidCta.checked));
+  els.chkVidSfx.addEventListener("change", () => (state.vidSfx = els.chkVidSfx.checked));
+}
+
+function bindControls() {
+  els.modeVideoBtn.addEventListener("click", () => setMode("video"));
+  els.modePhotoBtn.addEventListener("click", () => setMode("photo"));
+
+  els.loadSampleVideoBtn.addEventListener("click", loadSampleFlowVideo);
+  els.analyzeAiBtn.addEventListener("click", analyzeCurrentVideoWithGemini);
+  els.resyncSpeechBtn.addEventListener("click", async () => {
+    els.aiStatusText.textContent = "Menyinkronkan kata ke jeda suara asli...";
+    try {
+      const aligned = await resyncPlanToVideoSpeech();
+      if (aligned) els.aiStatusText.textContent = `Tersinkron ke ${aligned.regionCount} segmen suara asli (${aligned.words.length} kata).`;
+    } catch (err) {
+      els.aiStatusText.textContent = `Gagal sinkron: ${err.message}`;
+    }
+  });
+
+  els.videoFileInput.addEventListener("change", async () => {
+    const file = els.videoFileInput.files && els.videoFileInput.files[0];
+    if (!file) return;
+    const url = URL.createObjectURL(file);
+    try {
+      await loadVideoSource(url, file, file.name, null);
+      els.aiStatusText.textContent = state.geminiReady
+        ? "Video siap! Klik 'Analisis Otomatis dengan Gemini AI' untuk bikin caption & zoom sesuai suara."
+        : "Video siap! Draft sementara dibuat (isi GEMINI_API_KEY di .env untuk analisis AI otomatis).";
+    } catch (err) {
+      els.aiStatusText.textContent = `Gagal memuat video: ${err.message}`;
+    }
+    els.videoFileInput.value = "";
+  });
+
+  els.addCapBtn.addEventListener("click", () => {
+    const caps = state.videoPlan.captions || (state.videoPlan.captions = []);
+    const lastEnd = caps.length ? caps[caps.length - 1].end : 0;
+    const start = Math.min(state.videoDuration - 0.5, Number(lastEnd.toFixed(1)));
+    const end = Math.min(state.videoDuration, Number((start + 2).toFixed(1)));
+    caps.push({ start, end, text: "Caption baru di sini", highlight: "baru" });
+    state.videoPlan.words = wordsFromCaptions(caps);
+    renderCaptionEditor();
+    renderScenePills();
+  });
+
+  els.photoInput.addEventListener("change", async () => {
+    const files = [...(els.photoInput.files || [])].slice(0, Math.max(0, 5 - state.photos.length));
+    for (const file of files) {
+      const url = URL.createObjectURL(file);
+      try {
+        const bitmap = await loadImageBitmapFromUrl(url);
+        state.photos.push({ url, bitmap, name: file.name });
+      } catch (err) {
+        console.warn("Gagal membaca foto:", err);
+      }
+    }
+    els.photoInput.value = "";
+    renderPhotoStrip();
+    rebuildTimeline();
+  });
+
+  els.clearPhotosBtn.addEventListener("click", () => {
+    state.photos = [];
+    renderPhotoStrip();
+    rebuildTimeline();
+  });
+
+  els.durationGroup.querySelectorAll(".seg-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.duration = Number(btn.dataset.dur) || 15;
+      els.durationGroup.querySelectorAll(".seg-btn").forEach((b) => b.classList.toggle("active", b === btn));
+      rebuildTimeline();
+    });
+  });
+
+  els.audioGroup.querySelectorAll(".seg-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.audioMode = btn.dataset.audio;
+      els.audioGroup.querySelectorAll(".seg-btn").forEach((b) => b.classList.toggle("active", b === btn));
+      els.customAudioBox.hidden = state.audioMode !== "custom";
+    });
+  });
+
+  els.audioFileInput.addEventListener("change", async () => {
+    const file = els.audioFileInput.files && els.audioFileInput.files[0];
+    if (!file) return;
+    els.audioFileName.textContent = `Memproses ${file.name}...`;
+    try {
+      state.customAudioBuffer = await decodeFile(file);
+      state.customAudioName = file.name;
+      els.audioFileName.textContent = `${file.name} (${state.customAudioBuffer.duration.toFixed(1)}s)`;
+    } catch (err) {
+      els.audioFileName.textContent = `Gagal membaca audio: ${err.message}`;
+    }
+  });
+
+  els.playBtn.addEventListener("click", () => {
+    state.playing = !state.playing;
+    els.playBtn.textContent = state.playing ? "⏸" : "▶";
+    if (state.mode === "video" && sourceVideo.src) {
+      if (state.playing) sourceVideo.play().catch(() => {});
+      else sourceVideo.pause();
+    }
+  });
+
+  els.muteBtn.addEventListener("click", () => {
+    state.videoMuted = !state.videoMuted;
+    sourceVideo.muted = state.videoMuted;
+    els.muteBtn.textContent = state.videoMuted ? "🔇" : "🔊";
+    if (!state.videoMuted && state.playing && state.mode === "video") {
+      sourceVideo.play().catch(() => {});
+    }
+  });
+
+  els.scrubber.addEventListener("input", () => {
+    const v = Number(els.scrubber.value) || 0;
+    if (state.mode === "video") {
+      sourceVideo.currentTime = v;
+    } else {
+      state.playTime = v;
+    }
+  });
+
+  els.renderBtn.addEventListener("click", onRenderClick);
+}
+
+function slugify(s) {
+  return String(s || "produk")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "")
+    .slice(0, 32) || "produk";
+}
+
+async function onRenderClick() {
+  if (state.rendering) return;
+  state.rendering = true;
+  els.renderBtn.disabled = true;
+  els.progressBox.hidden = false;
+  els.downloadBox.hidden = true;
+  els.progressFill.style.width = "0%";
+  els.progressText.textContent = "Menyiapkan font, audio & encoder MP4 lokal...";
+
+  try {
+    const hd = els.resSelect.value === "1080";
+    const { width, height } = getRatioSpec(state.ratio, hd);
+    let blob;
+    let fileName;
+
+    if (state.mode === "video") {
+      if (!state.videoBlob) throw new Error("Muat atau upload video terlebih dahulu.");
+      sourceVideo.pause();
+      blob = await exportVideoMp4({
+        videoUrl: state.videoUrl,
+        videoFileOrBlob: state.videoBlob,
+        plan: state.videoPlan,
+        opts: getVideoOpts(),
+        width,
+        height,
+        fps: 24,
+        onProgress: (p) => {
+          const pct = Math.round(p * 100);
+          els.progressFill.style.width = `${pct}%`;
+          els.progressText.textContent = `Merender MP4 (Mode Video): ${pct}%`;
+        },
+      });
+      fileName = `${slugify(state.videoName.replace(/\.[^.]+$/, ""))}-motion-${state.ratio.replace(":", "x")}-${els.resSelect.value}p.mp4`;
+    } else {
+      if (!timeline) throw new Error("Timeline belum siap.");
+      blob = await exportPromoMp4({
+        timeline,
+        data: getPromoData(),
+        width,
+        height,
+        fps: 30,
+        audioMode: state.audioMode,
+        customAudioBuffer: state.audioMode === "custom" ? state.customAudioBuffer : null,
+        onProgress: (p) => {
+          const pct = Math.round(p * 100);
+          els.progressFill.style.width = `${pct}%`;
+          els.progressText.textContent = `Merender MP4 (Mode Foto): ${pct}%`;
+        },
+      });
+      fileName = `${slugify(state.name)}-${state.ratio.replace(":", "x")}-${els.resSelect.value}p.mp4`;
+    }
+
+    if (state.lastBlobUrl) URL.revokeObjectURL(state.lastBlobUrl);
+    state.lastBlobUrl = URL.createObjectURL(blob);
+    els.resultVideo.src = state.lastBlobUrl;
+    els.downloadLink.href = state.lastBlobUrl;
+    els.downloadLink.download = fileName;
+    els.downloadBox.hidden = false;
+    els.progressText.textContent = `Selesai! ${(blob.size / (1024 * 1024)).toFixed(2)} MB — siap diunduh.`;
+  } catch (err) {
+    els.progressText.textContent = `Gagal render: ${err.message}`;
+  } finally {
+    state.rendering = false;
+    els.renderBtn.disabled = false;
+    if (state.mode === "video" && state.playing && sourceVideo.src) {
+      sourceVideo.play().catch(() => {});
+    }
+  }
+}
+
+function tick(ts) {
+  if (!lastFrameTs) lastFrameTs = ts;
+  const dt = Math.min(0.08, (ts - lastFrameTs) / 1000);
+  lastFrameTs = ts;
+
+  const W = els.previewCanvas.width;
+  const H = els.previewCanvas.height;
+
+  if (state.mode === "video") {
+    const t = sourceVideo.currentTime || 0;
+    const dur = state.videoDuration || 16;
+    renderVideoFrame(ctx, sourceVideo, state.videoPlan, getVideoOpts(), t, W, H);
+    if (!state.rendering) els.scrubber.value = t.toFixed(2);
+    els.timeLabel.textContent = `${t.toFixed(1)} / ${dur.toFixed(1)}s`;
+    const activeCap = (state.videoPlan.captions || []).findIndex((c) => t >= c.start && t < c.end);
+    const inCta = state.videoPlan.cta && t >= state.videoPlan.cta.start;
+    els.sceneBadge.textContent = inCta ? "CTA" : activeCap >= 0 ? `Caption ${activeCap + 1}` : "Video";
+    els.sceneTimeline.querySelectorAll(".scene-pill").forEach((pill, i) => {
+      pill.classList.toggle("active", inCta ? i === (state.videoPlan.captions || []).length : i === activeCap);
+    });
+  } else if (timeline) {
+    if (state.playing && !state.rendering) {
+      state.playTime = (state.playTime + dt) % timeline.total;
+      els.scrubber.value = state.playTime.toFixed(2);
+    }
+    renderPromoFrame(ctx, timeline, getPromoData(), state.playTime, W, H);
+    els.timeLabel.textContent = `${state.playTime.toFixed(1)} / ${timeline.total}s`;
+    const activeIdx = Math.max(0, timeline.scenes.findIndex((s) => state.playTime >= s.start && state.playTime < s.end));
+    els.sceneBadge.textContent = sceneLabel(timeline.scenes[activeIdx]);
+    els.sceneTimeline.querySelectorAll(".scene-pill").forEach((pill, i) => {
+      pill.classList.toggle("active", i === activeIdx);
+    });
+  }
+
+  requestAnimationFrame(tick);
+}
+
+(async () => {
+  updateCanvasSize();
+  renderRatios();
+  bindTextInputs();
+  bindControls();
+  await checkGeminiConfig();
+  await applyPreset(SAMPLE_PRESETS[0]);
+  setMode("video");
+  await loadSampleFlowVideo();
+  requestAnimationFrame(tick);
+})();

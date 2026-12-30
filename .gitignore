@@ -1,0 +1,68 @@
+# ===== Rahasia & environment =====
+# Jangan pernah commit file berisi API key / kredensial.
+# Salin dari .env.example lalu isi lokal saja.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.keystore
+secrets.*
+*credentials*
+*secret*.json
+
+# ===== Dependency =====
+node_modules/
+jspm_packages/
+web_modules/
+.pnp
+.pnp.*
+
+# ===== Log =====
+*.log
+logs/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# ===== Hasil build / cache =====
+dist/
+build/
+out/
+coverage/
+.cache/
+.parcel-cache/
+.eslintcache
+.tmp/
+tmp/
+temp/
+
+# ===== Sampah OS & editor =====
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+*.lnk
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+*.sublime-project
+*.sublime-workspace
+
+# ===== File lokal / sementara =====
+*.local
+*.bak
+*.orig
+*.tmp
+*.db
+*.sqlite
+*.sqlite3
