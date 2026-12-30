@@ -10,7 +10,7 @@ Studio **Mode Video (AI Editor ala Auto Motion)** + **Mode Foto Produk** yang me
 3. Klik **Load unpacked** → pilih folder `c:\Users\leadg\Work\promo-motion`.
 4. Klik ikon **Promo Motion** di toolbar Chrome → terbuka di tab penuh.
 5. Chip status otomatis hijau: **`Gemini Canvas: Tanpa API Key`**.
-   - Klik **`↗ Buka Gemini Canvas`** bila tab Canvas (`OGV3skX3P740`) belum terbuka.
+   - Klik **`↗ Buka Gemini Canvas`** bila tab Canvas (`9a0Ej5LqA68A`) belum terbuka.
    - Transkrip (`tkAudio`) & rencana *callout/zoom/harga/CTA/SFX* (`tkText`) memakai akun Google kamu sendiri di Gemini Canvas.
    - Timing kata disinkronkan lokal memakai `detectSpeech()` (`lib/audio.js`) + `alignToPauses()` (`lib/scenes.js`), ditambah slider **`Offset timing subtitle`**.
 

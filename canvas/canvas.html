@@ -1,0 +1,2206 @@
+<!DOCTYPE html>
+<html lang="id" data-tk-text="1" data-tk-audio="1" data-tk-audio-ts="1" data-tk-refs="1">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="light" />
+  <title>AI Konten</title>
+
+  <!-- Google Fonts: Manrope & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Manrope:wght@500;600;700;800&display=swap"
+    rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <style>
+    :root {
+      color-scheme: light;
+      --bg-base: #f7f6fa;
+      --surface: rgba(255, 255, 255, 0.88);
+      --surface-solid: #ffffff;
+      --surface-soft: #f3f2f7;
+      --border: rgba(20, 20, 28, 0.08);
+      --border-strong: rgba(20, 20, 28, 0.14);
+      --brand: #a61b4f;
+      --brand-hover: #8e1542;
+      --brand-soft: #fce8ef;
+      --brand-soft-hover: #f9d7e3;
+      --ink: #141418;
+      --ink-muted: #6b6a78;
+      --ink-subtle: #91909f;
+      --mint-bg: #e6f6ec;
+      --mint-ink: #1c7c48;
+      --lavender-bg: #ecebff;
+      --lavender-ink: #4e42c6;
+      --shadow-sm: 0 2px 10px rgba(20, 20, 34, 0.04);
+      --shadow-card: 0 6px 28px rgba(20, 20, 34, 0.055);
+      --shadow-modal: 0 24px 60px rgba(20, 20, 34, 0.14);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background-color: var(--bg-base);
+      color: var(--ink);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      overflow: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    h1,
+    h2,
+    h3,
+    button,
+    .font-heading {
+      font-family: 'Manrope', 'Inter', sans-serif;
+    }
+
+    /* Latar Mesh Pastel Statis + Dot Grid Sangat Halus */
+    .ambient-bg {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      background:
+        radial-gradient(62% 52% at 96% 4%, rgba(246, 198, 219, 0.56) 0%, rgba(246, 198, 219, 0) 70%),
+        radial-gradient(54% 50% at 4% 12%, rgba(204, 240, 228, 0.44) 0%, rgba(204, 240, 228, 0) 68%),
+        radial-gradient(58% 58% at 10% 94%, rgba(214, 208, 250, 0.52) 0%, rgba(214, 208, 250, 0) 72%),
+        radial-gradient(45% 42% at 88% 90%, rgba(248, 214, 228, 0.34) 0%, rgba(248, 214, 228, 0) 70%),
+        var(--bg-base);
+    }
+
+    .dot-grid {
+      position: absolute;
+      inset: 0;
+      opacity: 0.65;
+      background-image: radial-gradient(rgba(20, 20, 28, 0.055) 1px, transparent 1px);
+      background-size: 24px 24px;
+      mask-image: radial-gradient(ellipse 85% 80% at 50% 45%, #000 35%, transparent 100%);
+      -webkit-mask-image: radial-gradient(ellipse 85% 80% at 50% 45%, #000 35%, transparent 100%);
+    }
+
+    /* Header Floating Pill Bar */
+    .topbar-shell {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      flex-shrink: 0;
+      padding: 14px 16px 10px;
+    }
+
+    .topbar-pill {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 10px 14px 10px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      background: rgba(255, 255, 255, 0.86);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--border);
+      border-radius: 9999px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .brand-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-title {
+      font-size: 1.15rem;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      color: var(--ink);
+      margin: 0;
+      line-height: 1;
+      user-select: none;
+    }
+
+    .brand-title span {
+      color: var(--brand);
+    }
+
+    .brand-tag {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 10px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--ink-muted);
+      background: var(--surface-soft);
+      border-radius: 9999px;
+      letter-spacing: 0.01em;
+    }
+
+    .topbar-status {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* Pill Indikator Status */
+    .stat-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--mint-ink);
+      background: var(--mint-bg);
+      border-radius: 9999px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .stat-chip b {
+      font-family: 'Manrope', sans-serif;
+      font-weight: 800;
+      display: inline-block;
+    }
+
+    .stat-chip b.bump {
+      animation: bump 0.3s ease-out;
+    }
+
+    @keyframes bump {
+      40% {
+        transform: scale(1.3);
+      }
+    }
+
+    .queue-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 13px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--lavender-ink);
+      background: var(--lavender-bg);
+      border-radius: 9999px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .queue-pill .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 9999px;
+      background: var(--lavender-ink);
+    }
+
+    /* Layout Utama */
+    .studio-main {
+      position: relative;
+      z-index: 10;
+      width: 100%;
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 6px 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      flex: 1;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    /* Kartu Composer di Bagian Atas */
+    .composer-card {
+      flex-shrink: 0;
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      box-shadow: var(--shadow-card);
+      padding: 16px 18px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      transition: border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .composer-card:focus-within {
+      border-color: rgba(166, 27, 79, 0.28);
+      box-shadow: 0 10px 32px rgba(166, 27, 79, 0.08);
+    }
+
+    .prompt-textarea {
+      width: 100%;
+      background: transparent;
+      color: var(--ink);
+      resize: none;
+      border: none;
+      outline: none;
+      font-family: 'Inter', sans-serif;
+      font-size: 0.96rem;
+      line-height: 1.55;
+      min-height: 44px;
+      max-height: 168px;
+      overflow-y: auto;
+    }
+
+    .prompt-textarea::placeholder {
+      color: var(--ink-subtle);
+    }
+
+    .composer-controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding-top: 10px;
+      border-top: 1px solid rgba(20, 20, 28, 0.06);
+    }
+
+    .ratio-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .ratio-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 7px 13px;
+      border-radius: 9999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--ink-muted);
+      background: var(--surface-soft);
+      border: 1px solid transparent;
+      transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .ratio-btn:hover {
+      color: var(--ink);
+      background: #eae9f0;
+    }
+
+    .ratio-btn:focus-visible {
+      outline: 2px solid var(--ink);
+      outline-offset: 2px;
+    }
+
+    .ratio-btn[aria-pressed="true"] {
+      color: #ffffff;
+      background: var(--ink);
+      border-color: var(--ink);
+      box-shadow: 0 4px 12px rgba(20, 20, 24, 0.16);
+    }
+
+    .ratio-shape {
+      display: inline-block;
+      border: 1.5px solid currentColor;
+      border-radius: 2px;
+      flex-shrink: 0;
+    }
+
+    .submit-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-left: auto;
+    }
+
+    .composer-hint {
+      font-size: 0.74rem;
+      color: var(--ink-subtle);
+      white-space: nowrap;
+    }
+
+    /* Tombol Pill Utama & Sekunder */
+    .btn-primary {
+      background: var(--brand);
+      color: #ffffff;
+      font-weight: 700;
+      font-size: 0.85rem;
+      border-radius: 9999px;
+      padding: 10px 22px;
+      border: none;
+      cursor: pointer;
+      box-shadow: 0 6px 18px rgba(166, 27, 79, 0.22);
+      transition: background-color 0.16s ease, transform 0.14s ease, box-shadow 0.16s ease, opacity 0.16s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      white-space: nowrap;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--brand-hover);
+      box-shadow: 0 8px 22px rgba(166, 27, 79, 0.28);
+    }
+
+    .btn-primary:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+
+    .btn-primary:focus-visible {
+      outline: 2px solid var(--brand);
+      outline-offset: 2px;
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    .btn-ghost {
+      background: var(--surface-solid);
+      color: var(--ink);
+      border: 1px solid var(--border-strong);
+      border-radius: 9999px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+
+    .btn-ghost:hover:not(:disabled) {
+      background: var(--brand-soft);
+      border-color: rgba(166, 27, 79, 0.28);
+      color: var(--brand);
+    }
+
+    .btn-ghost:focus-visible {
+      outline: 2px solid var(--brand);
+      outline-offset: 2px;
+    }
+
+    .btn-soft {
+      background: var(--brand-soft);
+      color: var(--brand);
+      border: 1px solid rgba(166, 27, 79, 0.14);
+      border-radius: 9999px;
+      padding: 7px 14px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .btn-soft:hover {
+      background: var(--brand-soft-hover);
+      border-color: rgba(166, 27, 79, 0.28);
+    }
+
+    /* Panel Putih Besar untuk Workspace / Galeri */
+    .workspace-card {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      background: var(--surface);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid var(--border);
+      border-radius: 26px;
+      box-shadow: var(--shadow-card);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Empty State Bersih */
+    .empty-state {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 36px 16px;
+    }
+
+    .empty-eyebrow {
+      display: inline-flex;
+      align-items: center;
+      padding: 5px 12px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      color: var(--brand);
+      background: var(--brand-soft);
+      border-radius: 9999px;
+      margin-bottom: 14px;
+    }
+
+    .hero-title {
+      font-size: clamp(1.75rem, 3.6vw, 2.5rem);
+      font-weight: 800;
+      line-height: 1.12;
+      letter-spacing: -0.03em;
+      color: var(--ink);
+      margin: 0;
+      text-wrap: balance;
+    }
+
+    .hero-sub {
+      margin: 10px 0 0;
+      max-width: 34rem;
+      font-size: 0.94rem;
+      line-height: 1.6;
+      color: var(--ink-muted);
+    }
+
+    .example-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      width: 100%;
+      max-width: 820px;
+      margin-top: 26px;
+    }
+
+    @media (max-width: 720px) {
+      .example-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .composer-hint {
+        display: none;
+      }
+
+      .submit-row {
+        width: 100%;
+      }
+
+      .submit-row .btn-primary {
+        width: 100%;
+      }
+    }
+
+    .example-card {
+      text-align: left;
+      padding: 14px 16px;
+      background: var(--surface-solid);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    .example-card:hover {
+      transform: translateY(-2px);
+      border-color: rgba(166, 27, 79, 0.28);
+      box-shadow: 0 8px 22px rgba(20, 20, 34, 0.06);
+    }
+
+    .example-card:focus-visible {
+      outline: 2px solid var(--brand);
+      outline-offset: 2px;
+    }
+
+    .example-card strong {
+      font-family: 'Manrope', sans-serif;
+      font-size: 0.86rem;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .example-card span {
+      font-family: 'Inter', sans-serif;
+      font-size: 0.78rem;
+      line-height: 1.45;
+      color: var(--ink-muted);
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    /* Toolbar Galeri */
+    .gallery-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px 14px;
+      padding-bottom: 14px;
+      margin-bottom: 16px;
+      border-bottom: 1px solid rgba(20, 20, 28, 0.06);
+      color: var(--ink-muted);
+      font-size: 0.84rem;
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .gallery-toolbar button {
+      padding: 7px 14px;
+      font-size: 0.76rem;
+      font-weight: 700;
+    }
+
+    /* Grid Galeri */
+    .gallery-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr));
+      grid-auto-flow: dense;
+      gap: 14px;
+      align-items: start;
+    }
+
+    .job-card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      background: var(--surface-solid);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      box-shadow: var(--shadow-sm);
+      animation: cardFadeIn 0.28s ease both;
+      transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .job-card[data-ratio="16:9"],
+    .job-card[data-ratio="4:3"] {
+      grid-column: span 2;
+    }
+
+    @media (max-width: 520px) {
+      .job-card[data-ratio="16:9"],
+      .job-card[data-ratio="4:3"] {
+        grid-column: span 1;
+      }
+    }
+
+    .job-card[data-status="done"]:hover {
+      transform: translateY(-2px);
+      border-color: rgba(166, 27, 79, 0.24);
+      box-shadow: 0 12px 28px rgba(20, 20, 34, 0.085);
+    }
+
+    .job-card[data-status="failed"] {
+      border-color: rgba(166, 27, 79, 0.24);
+    }
+
+    @keyframes cardFadeIn {
+      from {
+        opacity: 0;
+        transform: translateY(8px);
+      }
+
+      to {
+        opacity: 1;
+        transform: none;
+      }
+    }
+
+    .job-stage {
+      position: relative;
+      width: 100%;
+      overflow: hidden;
+      background: var(--surface-soft);
+    }
+
+    .job-stage.is-queued {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .job-stage.is-running {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .job-stage.is-failed {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 16px;
+      text-align: center;
+      background: #fff6f8;
+    }
+
+    /* Shimmer Pastel Halus */
+    .shimmer-surface {
+      position: relative;
+      overflow: hidden;
+      background: linear-gradient(135deg, #f6f4fa 0%, #f1eff7 100%);
+    }
+
+    .shimmer-surface::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+        105deg,
+        transparent 22%,
+        rgba(246, 198, 219, 0.34) 44%,
+        rgba(214, 208, 250, 0.44) 52%,
+        rgba(204, 240, 228, 0.3) 60%,
+        transparent 78%
+      );
+      transform: translateX(-100%);
+      animation: shimmerSweep 1.9s infinite cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    @keyframes shimmerSweep {
+      100% {
+        transform: translateX(100%);
+      }
+    }
+
+    .status-pill {
+      position: relative;
+      z-index: 1;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 11px;
+      border-radius: 9999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .status-pill .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 9999px;
+      background: currentColor;
+    }
+
+    .status-queued {
+      color: #5b5b68;
+      background: #e9e8f0;
+    }
+
+    .status-running {
+      color: var(--lavender-ink);
+      background: rgba(255, 255, 255, 0.88);
+      box-shadow: 0 2px 10px rgba(78, 66, 198, 0.12);
+    }
+
+    .status-failed {
+      color: var(--brand);
+      background: var(--brand-soft);
+    }
+
+    .elapsed-sep {
+      opacity: 0.45;
+    }
+
+    .pulse-dot {
+      animation: softPulse 1.5s ease-in-out infinite;
+    }
+
+    @keyframes softPulse {
+      0%, 100% {
+        opacity: 0.4;
+      }
+
+      50% {
+        opacity: 1;
+      }
+    }
+
+    .job-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      cursor: zoom-in;
+    }
+
+    .job-card.reveal .job-img {
+      animation: imgFadeIn 0.45s ease both;
+    }
+
+    @keyframes imgFadeIn {
+      from {
+        opacity: 0;
+        transform: scale(1.03);
+      }
+
+      to {
+        opacity: 1;
+        transform: none;
+      }
+    }
+
+    .job-tag {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      z-index: 2;
+      padding: 2px 8px;
+      font-size: 0.68rem;
+      font-weight: 700;
+      color: var(--ink);
+      background: rgba(255, 255, 255, 0.9);
+      border: 1px solid rgba(20, 20, 28, 0.08);
+      border-radius: 9999px;
+      backdrop-filter: blur(8px);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .job-refs {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      z-index: 2;
+      display: flex;
+    }
+
+    .job-refs img {
+      width: 26px;
+      height: 26px;
+      object-fit: cover;
+      border-radius: 50%;
+      border: 2px solid #ffffff;
+      box-shadow: 0 2px 8px rgba(20, 20, 28, 0.2);
+    }
+
+    .job-refs img + img {
+      margin-left: -8px;
+    }
+
+    /* Footer Kartu Putih Bersih di Bawah Gambar */
+    .job-footer {
+      padding: 11px 12px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      background: var(--surface-solid);
+      border-top: 1px solid rgba(20, 20, 28, 0.05);
+    }
+
+    .job-caption {
+      margin: 0;
+      font-size: 0.78rem;
+      line-height: 1.45;
+      color: var(--ink);
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .job-meta-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .ratio-pill-mini {
+      padding: 3px 8px;
+      font-size: 0.68rem;
+      font-weight: 700;
+      color: var(--ink-muted);
+      background: var(--surface-soft);
+      border-radius: 9999px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .job-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn-chip-action {
+      padding: 5px 11px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      border-radius: 9999px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-solid);
+      color: var(--ink);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+    }
+
+    .btn-chip-action:hover {
+      background: var(--surface-soft);
+      border-color: rgba(20, 20, 28, 0.24);
+    }
+
+    .btn-chip-action.is-accent {
+      background: var(--brand-soft);
+      border-color: transparent;
+      color: var(--brand);
+    }
+
+    .btn-chip-action.is-accent:hover {
+      background: var(--brand-soft-hover);
+    }
+
+    .err-title {
+      margin: 0;
+      font-size: 0.78rem;
+      font-weight: 600;
+      line-height: 1.4;
+      color: var(--ink);
+    }
+
+    .err-detail {
+      font-size: 0.7rem;
+      color: var(--ink-muted);
+      max-width: 100%;
+    }
+
+    .err-detail summary {
+      cursor: pointer;
+    }
+
+    .err-detail pre {
+      max-height: 76px;
+      overflow: auto;
+      margin: 6px 0 0;
+      padding: 6px 8px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.8);
+      border: 1px solid rgba(166, 27, 79, 0.12);
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-size: 0.66rem;
+      text-align: left;
+    }
+
+    .hidden,
+    .is-hidden {
+      display: none !important;
+    }
+
+    /* Scrollbar halus */
+    .workspace-card {
+      scrollbar-width: thin;
+      scrollbar-color: rgba(20, 20, 28, 0.16) transparent;
+    }
+
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: transparent;
+      margin: 14px 0;
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: rgba(20, 20, 28, 0.16);
+      border-radius: 9999px;
+    }
+
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(166, 27, 79, 0.35);
+    }
+
+    /* Lightbox */
+    .lightbox-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      padding: 16px;
+      align-items: center;
+      justify-content: center;
+      background: rgba(247, 246, 250, 0.82);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+    }
+
+    .lightbox-card {
+      width: 100%;
+      max-width: 960px;
+      max-height: 92vh;
+      display: flex;
+      flex-direction: column;
+      background: var(--surface-solid);
+      border: 1px solid var(--border);
+      border-radius: 26px;
+      box-shadow: var(--shadow-modal);
+      padding: 18px 20px;
+      overflow: hidden;
+    }
+
+    .lightbox-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid rgba(20, 20, 28, 0.07);
+    }
+
+    .lightbox-meta-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 5px 12px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--mint-ink);
+      background: var(--mint-bg);
+      border-radius: 9999px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Fallback scroll halaman penuh untuk layar sangat pendek */
+    @media (max-height: 580px) {
+      html,
+      body {
+        height: auto;
+        min-height: 100%;
+        overflow-x: hidden;
+        overflow-y: auto;
+      }
+
+      .studio-main {
+        overflow: visible;
+      }
+
+      .workspace-card {
+        overflow-y: visible;
+        min-height: 280px;
+      }
+    }
+
+    /* Reduced motion */
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        animation-duration: 0.001ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.001ms !important;
+        scroll-behavior: auto !important;
+      }
+
+      .shimmer-surface::after {
+        animation: none !important;
+        transform: none !important;
+        background: rgba(78, 66, 198, 0.06);
+      }
+    }
+  </style>
+</head>
+
+<body class="h-full flex flex-col selection:bg-[#fce8ef] selection:text-[#a61b4f]">
+
+  <!-- Latar Mesh Pastel Statis -->
+  <div class="ambient-bg" aria-hidden="true">
+    <div class="dot-grid"></div>
+  </div>
+
+  <!-- Header Floating Pill -->
+  <header class="topbar-shell">
+    <div class="topbar-pill">
+      <div class="brand-row">
+        <h1 class="brand-title">AI <span>Konten</span></h1>
+        <span class="brand-tag">Studio Gambar</span>
+      </div>
+
+      <div class="topbar-status">
+        <span id="statDoneChip" class="stat-chip hidden"><b id="statDone">0</b> selesai</span>
+        <div id="queueBadge" class="hidden queue-pill">
+          <span class="dot pulse-dot"></span>
+          <span id="queueBadgeText">Memproses antrean</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Area Kerja Utama -->
+  <main class="studio-main">
+    <!-- Kotak Prompt di Atas -->
+    <form id="promptForm" class="composer-card" novalidate>
+      <div>
+        <label for="promptInput" class="sr-only">Tulis prompt gambar</label>
+        <textarea id="promptInput" data-tk="prompt" rows="2" placeholder="Deskripsikan gambar yang ingin Anda buat..."
+          class="prompt-textarea"></textarea>
+      </div>
+
+      <div class="composer-controls">
+        <!-- Pilihan Rasio -->
+        <div class="ratio-group" role="group" aria-label="Pilih rasio gambar">
+          <button type="button" class="ratio-btn" data-tk="ratio" data-ratio="16:9" aria-pressed="false" title="Rasio 16:9">
+            <span class="ratio-shape" style="width: 15px; height: 8.5px;"></span>
+            <span>16:9</span>
+          </button>
+          <button type="button" class="ratio-btn" data-tk="ratio" data-ratio="4:3" aria-pressed="false" title="Rasio 4:3">
+            <span class="ratio-shape" style="width: 13px; height: 10px;"></span>
+            <span>4:3</span>
+          </button>
+          <button type="button" class="ratio-btn" data-tk="ratio" data-ratio="1:1" aria-pressed="false" title="Rasio 1:1">
+            <span class="ratio-shape" style="width: 11px; height: 11px;"></span>
+            <span>1:1</span>
+          </button>
+          <button type="button" class="ratio-btn" data-tk="ratio" data-ratio="3:4" aria-pressed="false" title="Rasio 3:4">
+            <span class="ratio-shape" style="width: 10px; height: 13px;"></span>
+            <span>3:4</span>
+          </button>
+          <button type="button" class="ratio-btn" data-tk="ratio" data-ratio="9:16" aria-pressed="true" title="Rasio 9:16">
+            <span class="ratio-shape" style="width: 8.5px; height: 15px;"></span>
+            <span>9:16</span>
+          </button>
+        </div>
+
+        <!-- Tombol Submit -->
+        <div class="submit-row">
+          <span class="composer-hint">Ctrl+Enter untuk kirim</span>
+          <button id="submitBtn" type="submit" data-tk="submit" disabled class="btn-primary">
+            <span>Buat Gambar</span>
+          </button>
+        </div>
+      </div>
+    </form>
+
+    <!-- Panel Galeri -->
+    <section class="workspace-card" aria-label="Galeri hasil gambar">
+      <!-- Tampilan Kosong -->
+      <div id="emptyState" class="empty-state">
+        <span class="empty-eyebrow">Studio Visual</span>
+        <h2 class="hero-title">Buat gambar dari ide Anda</h2>
+        <p class="hero-sub">Tulis deskripsi di kotak atas, pilih rasio yang diinginkan, lalu unduh hasilnya. Hingga 5 gambar diproses secara paralel.</p>
+        <div class="example-grid">
+          <button type="button" class="example-card"
+            data-example="Secangkir kopi susu gula aren di meja kayu saat pagi berkabut, cahaya jendela lembut, gaya fotografi editorial bersih">
+            <strong>Foto Kopi Pagi</strong>
+            <span>Secangkir kopi susu gula aren di meja kayu saat pagi berkabut, foto editorial.</span>
+          </button>
+          <button type="button" class="example-card"
+            data-example="Kereta cepat modern melintasi perbukitan hijau saat matahari terbenam, langit pastel lembut, gaya ilustrasi minimalis">
+            <strong>Kereta Senja</strong>
+            <span>Kereta cepat melintasi perbukitan hijau saat senja, ilustrasi minimalis.</span>
+          </button>
+          <button type="button" class="example-card"
+            data-example="Ruang kerja kreator bergaya Skandinavia dengan tanaman hijau, rak buku rapi, dan lampu meja hangat, ilustrasi isometrik bersih">
+            <strong>Ruang Kerja Minimalis</strong>
+            <span>Ruang kerja kreator Skandinavia dengan tanaman hijau, ilustrasi isometrik.</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Toolbar Ringkasan -->
+      <div id="galleryToolbar" class="gallery-toolbar is-hidden">
+        <span id="gallerySummary" aria-live="polite"></span>
+        <button id="retryAllBtn" type="button" class="btn-ghost is-hidden">Ulang semua yang gagal</button>
+      </div>
+
+      <!-- Wadah Galeri (data-tk="gallery") -->
+      <div id="galleryContainer" data-tk="gallery" class="gallery-grid hidden" aria-live="polite"></div>
+    </section>
+  </main>
+
+  <!-- Modal Tampilan Ukuran Penuh (Lightbox) -->
+  <div id="lightboxModal" class="lightbox-backdrop hidden" role="dialog" aria-modal="true"
+    aria-label="Pratinjau gambar ukuran penuh">
+    <div class="lightbox-card">
+      <div class="lightbox-head">
+        <span id="lightboxMeta" class="lightbox-meta-pill"></span>
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="lightboxDownloadBtn" type="button"
+            class="btn-soft inline-flex items-center gap-1.5">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="7 10 12 15 17 10"></polyline>
+              <line x1="12" y1="15" x2="12" y2="3"></line>
+            </svg>
+            <span>Unduh</span>
+          </button>
+          <button id="lightboxCloseBtn" type="button" class="btn-ghost px-3.5 py-1.5 text-xs">
+            Tutup
+          </button>
+        </div>
+      </div>
+
+      <div class="flex-1 min-h-0 flex items-center justify-center py-4 overflow-auto">
+        <img id="lightboxImg" src="" alt="Pratinjau ukuran penuh"
+          class="max-w-full max-h-[68vh] object-contain rounded-2xl border border-[rgba(20,20,28,0.08)]" />
+      </div>
+
+      <p id="lightboxPrompt"
+        class="text-xs sm:text-sm text-[#4a4956] pt-3 border-t border-[rgba(20,20,28,0.07)] line-clamp-3"></p>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // =========================================================================
+      // STATE DI MEMORI (Tanpa localStorage sesuai batasan)
+      // =========================================================================
+      const MAX_CONCURRENT_JOBS = 5;
+
+      const state = {
+        selectedRatio: '9:16',
+        nextJobId: 1,
+        jobs: [],            // Menyimpan objek pekerjaan secara berurutan
+        queue: [],           // Menyimpan ID pekerjaan yang mengantre (FIFO)
+        runningCount: 0,     // Jumlah pekerjaan yang sedang berjalan paralel (maks 5)
+        lightboxJobId: null
+      };
+
+      // Foto tokoh dari ekstensi, menempel ke kartu berikutnya
+      let pendingRefs = [];
+
+      // Referensi Elemen DOM
+      const promptForm = document.getElementById('promptForm');
+      const promptInput = document.getElementById('promptInput');
+      const submitBtn = document.getElementById('submitBtn');
+      const ratioButtons = Array.from(document.querySelectorAll('[data-tk="ratio"]'));
+      const galleryContainer = document.getElementById('galleryContainer');
+      const emptyState = document.getElementById('emptyState');
+      const queueBadge = document.getElementById('queueBadge');
+      const queueBadgeText = document.getElementById('queueBadgeText');
+
+      // Referensi Modal Ukuran Penuh
+      const lightboxModal = document.getElementById('lightboxModal');
+      const lightboxImg = document.getElementById('lightboxImg');
+      const lightboxMeta = document.getElementById('lightboxMeta');
+      const lightboxPrompt = document.getElementById('lightboxPrompt');
+      const lightboxCloseBtn = document.getElementById('lightboxCloseBtn');
+      const lightboxDownloadBtn = document.getElementById('lightboxDownloadBtn');
+
+      // =========================================================================
+      // UTILITAS TAMPILAN & INPUT
+      // =========================================================================
+
+      /**
+       * Mengatur tinggi textarea secara dinamis mengikuti isi teks
+       * dan memperbarui status disabled tombol submit langsung dari nilai DOM.
+       */
+      function syncTextareaUI() {
+        promptInput.style.height = 'auto';
+        const nextHeight = Math.min(Math.max(promptInput.scrollHeight, 28), 168);
+        promptInput.style.height = nextHeight + 'px';
+
+        const hasText = promptInput.value.trim().length > 0;
+        submitBtn.disabled = !hasText;
+      }
+
+      /**
+       * Mengubah string rasio seperti "9:16" menjadi nilai CSS aspect-ratio "9 / 16"
+       */
+      function toCssAspectRatio(ratioStr) {
+        const parts = ratioStr.split(':');
+        return parts[0] + ' / ' + parts[1];
+      }
+
+      /**
+       * Membuat nama file unduhan sesuai format:
+       * ai-konten-[nomor urut]-[rasio dengan tanda hubung].png
+       */
+      function parseRef(ref) {
+        const match = String(ref.dataUrl || '').match(/^data:(image\/[\w.+-]+);base64,(.+)$/);
+        return match ? { name: String(ref.name || '').trim(), dataUrl: ref.dataUrl, mimeType: match[1], data: match[2] } : null;
+      }
+
+      // Prompt dari ekstensi berbentuk JSON: yang tampil di kartu hanya isi adegannya
+      function displayPrompt(prompt) {
+        try {
+          const plan = JSON.parse(prompt);
+          const text = [plan.subject, plan.action].filter(Boolean).join(', ');
+          if (text) return text;
+        } catch (_) { }
+        return prompt;
+      }
+
+      // Pesan mentah dari Google tetap ada di data-tk="error", di kartu tampil kalimat biasa
+      function friendlyError(message) {
+        const text = String(message || '');
+        if (/\b429\b|resource.?exhausted|quota|rate.?limit|too many requests|try again later/i.test(text)) return 'Lagi antre di Google. Coba lagi sebentar.';
+        if (/safety|prohibited|blocked?|blockReason/i.test(text)) return 'Ditolak filter Google. Ubah isi prompt.';
+        return 'Belum berhasil dibuat.';
+      }
+
+      function buildDownloadFilename(job) {
+        const safeRatio = job.ratio.replace(':', '-');
+        return `ai-konten-${job.id}-${safeRatio}.png`;
+      }
+
+      /**
+       * Memicu unduhan gambar dari data URL PNG base64.
+       * Mengubah ke Blob agar aman untuk ukuran gambar resolusi tinggi.
+       */
+      function triggerImageDownload(job) {
+        if (!job || !job.imageDataUrl) return;
+        try {
+          const parts = job.imageDataUrl.split(',');
+          const mimeMatch = parts[0].match(/:(.*?);/);
+          const mime = mimeMatch ? mimeMatch[1] : 'image/png';
+          const binary = atob(parts[1]);
+          const bytes = new Uint8Array(binary.length);
+          for (let i = 0; i < binary.length; i++) {
+            bytes[i] = binary.charCodeAt(i);
+          }
+          const blob = new Blob([bytes], { type: mime });
+          const blobUrl = URL.createObjectURL(blob);
+
+          const link = document.createElement('a');
+          link.href = blobUrl;
+          link.download = buildDownloadFilename(job);
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+
+          setTimeout(() => URL.revokeObjectURL(blobUrl), 3000);
+        } catch (err) {
+          // Cadangan langsung menggunakan data URL bila diperlukan
+          const fallbackLink = document.createElement('a');
+          fallbackLink.href = job.imageDataUrl;
+          fallbackLink.download = buildDownloadFilename(job);
+          document.body.appendChild(fallbackLink);
+          fallbackLink.click();
+          document.body.removeChild(fallbackLink);
+        }
+      }
+
+      /**
+       * Menyalin teks prompt ke papan klip (kompatibel di dalam iFrame).
+       */
+      function copyTextToClipboard(text) {
+        const tempArea = document.createElement('textarea');
+        tempArea.value = text;
+        tempArea.setAttribute('readonly', '');
+        tempArea.style.position = 'fixed';
+        tempArea.style.top = '-9999px';
+        tempArea.style.opacity = '0';
+        document.body.appendChild(tempArea);
+        tempArea.select();
+        let copied = false;
+        try {
+          copied = document.execCommand('copy');
+        } catch (_) {
+          copied = false;
+        }
+        document.body.removeChild(tempArea);
+
+        if (!copied && navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).catch(() => { });
+        }
+      }
+
+      /**
+       * Memperbarui lencana status antrean di header atas.
+       */
+      let lastDone = 0;
+      function updateGallerySummary() {
+        const doneNow = state.jobs.filter((j) => j.status === 'done').length;
+        const statDone = document.getElementById('statDone');
+        document.getElementById('statDoneChip').classList.toggle('hidden', doneNow === 0);
+        statDone.textContent = String(doneNow);
+        if (doneNow !== lastDone) {
+          statDone.classList.remove('bump');
+          void statDone.offsetWidth;
+          statDone.classList.add('bump');
+          lastDone = doneNow;
+        }
+        const count = (status) => state.jobs.filter((j) => j.status === status).length;
+        const failed = count('failed');
+        const active = count('running') + count('queued');
+        document.getElementById('galleryToolbar').classList.toggle('is-hidden', state.jobs.length === 0);
+        document.getElementById('gallerySummary').textContent =
+          `${count('done')} selesai${active ? ` · ${active} diproses` : ''}${failed ? ` · ${failed} gagal` : ''}`;
+        document.getElementById('retryAllBtn').classList.toggle('is-hidden', failed === 0);
+      }
+
+      function updateHeaderQueueIndicator() {
+        updateGallerySummary();
+        const activeCount = state.jobs.filter(
+          (j) => j.status === 'running' || j.status === 'queued'
+        ).length;
+
+        if (activeCount > 0) {
+          queueBadge.classList.remove('hidden');
+          queueBadge.classList.add('inline-flex');
+          queueBadgeText.textContent =
+            activeCount === 1
+              ? '1 gambar sedang diproses'
+              : `${activeCount} gambar dalam antrean`;
+        } else {
+          queueBadge.classList.add('hidden');
+          queueBadge.classList.remove('inline-flex');
+        }
+      }
+
+      /**
+       * Menampilkan atau menyembunyikan tampilan kosong vs galeri.
+       */
+      function updateGalleryVisibility() {
+        if (state.jobs.length === 0) {
+          emptyState.classList.remove('hidden');
+          galleryContainer.classList.add('hidden');
+        } else {
+          emptyState.classList.add('hidden');
+          galleryContainer.classList.remove('hidden');
+        }
+        updateHeaderQueueIndicator();
+      }
+
+      // =========================================================================
+      // PEMBUATAN GAMBAR DENGAN GEMINI API & PEMOTONGAN TENGAH (CANVAS)
+      // =========================================================================
+
+      function sleep(ms) {
+        return new Promise((resolve) => setTimeout(resolve, ms));
+      }
+
+      /**
+       * Memanggil model gambar bawaan Gemini Canvas (gemini-3.1-flash-image)
+       * Mengirim rasio lewat imageConfig.aspectRatio sekaligus di dalam teks prompt.
+       * Menampilkan pesan error asli dari API apa adanya jika gagal.
+       */
+      async function requestGeminiImage(promptText, ratioStr, refs) {
+        const apiKey = "";
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-image:generateContent?key=${apiKey}`;
+
+        const refNote = refs && refs.length
+          ? `\n\nFoto terlampir adalah referensi tokoh: ${refs.map((r, i) => `foto ${i + 1} = ${r.name || 'tokoh utama'}`).join(', ')}. Pertahankan wajah, rambut, dan ciri tokoh persis seperti di foto. Ubah hanya pose, ekspresi, dan cahaya, lalu gambar dengan gaya visual prompt ini.`
+          : '';
+        const enrichedPrompt = `${promptText}${refNote}\n\nBuat gambar ini dalam rasio aspek ${ratioStr}.`;
+
+        const payload = {
+          contents: [
+            {
+              role: 'user',
+              parts: [{ text: enrichedPrompt }, ...(refs || []).map((r) => ({ inlineData: { mimeType: r.mimeType, data: r.data } }))]
+            }
+          ],
+          generationConfig: {
+            responseModalities: ['IMAGE'],
+            imageConfig: {
+              aspectRatio: ratioStr
+            }
+          }
+        };
+
+        const retryDelays = [1000, 2000, 4000];
+        let response = null;
+        let lastFetchError = null;
+
+        for (let attempt = 0; attempt <= retryDelays.length; attempt++) {
+          try {
+            response = await fetch(apiUrl, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload)
+            });
+
+            // Exponential backoff khusus saat kena pembatasan laju sementara (429 / 503)
+            if ((response.status === 429 || response.status === 503) && attempt < retryDelays.length) {
+              await sleep(retryDelays[attempt]);
+              continue;
+            }
+            break;
+          } catch (networkErr) {
+            lastFetchError = networkErr;
+            if (attempt < retryDelays.length) {
+              await sleep(retryDelays[attempt]);
+              continue;
+            }
+            throw networkErr;
+          }
+        }
+
+        if (!response) {
+          throw lastFetchError || new Error('Permintaan jaringan gagal.');
+        }
+
+        const rawBody = await response.text();
+        let result = null;
+        try {
+          result = JSON.parse(rawBody);
+        } catch (_) {
+          // Jika respons bukan JSON dan tidak OK, lempar isi mentah dari API apa adanya
+          if (!response.ok) {
+            throw new Error(rawBody || `HTTP ${response.status} ${response.statusText}`);
+          }
+          throw new Error(rawBody || 'Respons API tidak berformat JSON yang valid.');
+        }
+
+        // Jika status HTTP gagal atau objek error dikembalikan API, tampilkan pesan asli apa adanya
+        if (!response.ok || result?.error) {
+          const exactApiMessage =
+            result?.error?.message ||
+            (result?.error ? JSON.stringify(result.error) : rawBody) ||
+            `HTTP ${response.status}`;
+          throw new Error(exactApiMessage);
+        }
+
+        // Cek apakah diblokir oleh promptFeedback
+        if (result?.promptFeedback?.blockReasonMessage || result?.promptFeedback?.blockReason) {
+          const blockMsg =
+            result.promptFeedback.blockReasonMessage ||
+            `blockReason: ${result.promptFeedback.blockReason}`;
+          throw new Error(blockMsg);
+        }
+
+        const candidate = result?.candidates?.[0];
+        const parts = candidate?.content?.parts || [];
+        const imagePart = parts.find((p) => p.inlineData && p.inlineData.data);
+
+        if (!imagePart) {
+          // Jika model mengembalikan alasan penghentian atau teks alih-alih gambar, tampilkan apa adanya
+          const textPart = parts.find((p) => typeof p.text === 'string' && p.text.trim());
+          if (candidate?.finishMessage) {
+            throw new Error(candidate.finishMessage);
+          }
+          if (textPart) {
+            throw new Error(textPart.text);
+          }
+          if (candidate?.finishReason && candidate.finishReason !== 'STOP') {
+            throw new Error(`finishReason: ${candidate.finishReason}`);
+          }
+          throw new Error(rawBody);
+        }
+
+        return {
+          base64Data: imagePart.inlineData.data,
+          mimeType: imagePart.inlineData.mimeType || 'image/png'
+        };
+      }
+
+      /**
+       * Memeriksa ukuran asli gambar. Jika rasionya berbeda dari pilihan pengguna,
+       * potong dari bagian tengah menggunakan elemen <canvas> agar pas dan kembalikan
+       * data URL PNG base64 beserta penanda apakah dipotong.
+       */
+      function verifyAndCropImage(base64Data, mimeType, ratioStr) {
+        return new Promise((resolve, reject) => {
+          const [rw, rh] = ratioStr.split(':').map(Number);
+          const targetRatio = rw / rh;
+
+          const img = new Image();
+          img.onload = function () {
+            const natW = img.naturalWidth;
+            const natH = img.naturalHeight;
+            const actualRatio = natW / natH;
+
+            // Toleransi kecil (0.6%) untuk pembulatan piksel bilangan bulat,
+            // namun tetap memotong jika rasio meleset (misal 768x1344 terhadap 9:16 atau 1:1 terhadap 9:16)
+            const relativeDiff = Math.abs(actualRatio - targetRatio) / targetRatio;
+            const wasCropped = relativeDiff > 0.006;
+
+            let sx = 0;
+            let sy = 0;
+            let sw = natW;
+            let sh = natH;
+
+            if (wasCropped) {
+              if (actualRatio > targetRatio) {
+                // Gambar terlalu lebar: potong sisi kiri & kanan secara simetris dari tengah
+                sw = Math.max(1, Math.round(natH * targetRatio));
+                sh = natH;
+                sx = Math.floor((natW - sw) / 2);
+                sy = 0;
+              } else {
+                // Gambar terlalu tinggi: potong sisi atas & bawah secara simetris dari tengah
+                sw = natW;
+                sh = Math.max(1, Math.round(natW / targetRatio));
+                sx = 0;
+                sy = Math.floor((natH - sh) / 2);
+              }
+            }
+
+            const canvas = document.createElement('canvas');
+            canvas.width = sw;
+            canvas.height = sh;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, sx, sy, sw, sh, 0, 0, sw, sh);
+
+            const pngDataUrl = canvas.toDataURL('image/png');
+            resolve({
+              dataUrl: pngDataUrl,
+              cropped: wasCropped,
+              width: sw,
+              height: sh
+            });
+          };
+
+          img.onerror = function () {
+            reject(new Error('Gagal membaca data biner gambar dari respons API.'));
+          };
+
+          img.src = `data:${mimeType};base64,${base64Data}`;
+        });
+      }
+
+      // =========================================================================
+      // RENDER KARTU GALERI (PEMBARUAN DI TEMPAT AGAR STABIL UNTUK OTOMASI)
+      // =========================================================================
+
+      function getStatusLabel(status) {
+        switch (status) {
+          case 'queued': return 'Mengantre';
+          case 'running': return 'Sedang dibuat';
+          case 'done': return 'Selesai';
+          case 'failed': return 'Gagal';
+          default: return status;
+        }
+      }
+
+      /**
+       * Merender atau memperbarui elemen DOM satu kartu pekerjaan berdasarkan state terbaru.
+       */
+      function renderJobCard(job) {
+        let card = galleryContainer.querySelector(`[data-tk="job"][data-job-id="${job.id}"]`);
+
+        if (!card) {
+          card = document.createElement('article');
+          card.setAttribute('data-tk', 'job');
+          card.setAttribute('data-job-id', String(job.id));
+          card.className = 'job-card';
+          // Gambar terbaru diletakkan paling atas di galeri
+          galleryContainer.prepend(card);
+        }
+
+        // Perbarui atribut penanda otomasi wajib
+        card.setAttribute('data-status', job.status);
+        card.setAttribute('data-ratio', job.ratio);
+        card.innerHTML = '';
+
+        const stage = document.createElement('div');
+        stage.className = 'job-stage';
+        stage.style.aspectRatio = toCssAspectRatio(job.ratio);
+
+        const caption = displayPrompt(job.prompt);
+
+        if (job.status === 'queued') {
+          stage.classList.add('is-queued');
+          stage.innerHTML = `
+            <span class="status-pill status-queued">
+              <span class="dot pulse-dot"></span>
+              <span>Mengantre</span>
+            </span>
+          `;
+        } else if (job.status === 'running') {
+          stage.classList.add('is-running', 'shimmer-surface');
+          stage.innerHTML = `
+            <span class="status-pill status-running">
+              <span class="dot pulse-dot"></span>
+              <span>Diproses</span>
+              <span class="elapsed-sep">·</span>
+              <span data-elapsed>0 dtk</span>
+            </span>
+          `;
+        } else if (job.status === 'done') {
+          const imgEl = document.createElement('img');
+          imgEl.setAttribute('data-tk', 'image');
+          imgEl.src = job.imageDataUrl;
+          imgEl.alt = caption;
+          imgEl.decoding = 'async';
+          imgEl.className = 'job-img';
+          imgEl.addEventListener('click', () => openLightbox(job.id));
+          stage.appendChild(imgEl);
+        } else if (job.status === 'failed') {
+          stage.classList.add('is-failed');
+
+          const badge = document.createElement('span');
+          badge.className = 'status-pill status-failed';
+          badge.textContent = 'Gagal';
+
+          const title = document.createElement('p');
+          title.className = 'err-title';
+          title.textContent = friendlyError(job.errorMessage);
+
+          // Pesan asli dari API tetap tersedia untuk ekstensi (data-tk="error")
+          const detail = document.createElement('details');
+          detail.className = 'err-detail';
+          detail.innerHTML = '<summary>Detail teknis</summary>';
+          const errBox = document.createElement('pre');
+          errBox.setAttribute('data-tk', 'error');
+          errBox.textContent = job.errorMessage || 'Error tidak diketahui';
+          detail.appendChild(errBox);
+
+          // Tombol Coba Lagi (data-tk="retry")
+          const retryBtn = document.createElement('button');
+          retryBtn.type = 'button';
+          retryBtn.setAttribute('data-tk', 'retry');
+          retryBtn.className = 'btn-soft';
+          retryBtn.textContent = 'Coba Lagi';
+          retryBtn.addEventListener('click', () => retryFailedJob(job.id));
+
+          stage.append(badge, title, detail, retryBtn);
+        }
+
+        card.appendChild(stage);
+
+        const tag = document.createElement('span');
+        tag.className = 'job-tag';
+        tag.textContent = `#${job.id}`;
+        card.appendChild(tag);
+
+        if (job.refs && job.refs.length) {
+          const refs = document.createElement('div');
+          refs.className = 'job-refs';
+          job.refs.forEach((r) => {
+            const face = document.createElement('img');
+            face.src = r.dataUrl;
+            face.alt = r.name || 'Tokoh';
+            face.title = r.name || 'Tokoh';
+            refs.appendChild(face);
+          });
+          card.appendChild(refs);
+        }
+
+        if (job.status === 'done') {
+          const footer = document.createElement('div');
+          footer.className = 'job-footer';
+
+          const text = document.createElement('p');
+          text.className = 'job-caption';
+          text.textContent = caption;
+          text.title = caption;
+
+          const metaRow = document.createElement('div');
+          metaRow.className = 'job-meta-row';
+
+          const ratioTag = document.createElement('span');
+          ratioTag.className = 'ratio-pill-mini';
+          ratioTag.textContent = job.ratio;
+
+          const actionsRow = document.createElement('div');
+          actionsRow.className = 'job-actions';
+
+          const copyBtn = document.createElement('button');
+          copyBtn.type = 'button';
+          copyBtn.className = 'btn-chip-action';
+          copyBtn.textContent = 'Salin';
+          copyBtn.addEventListener('click', () => {
+            copyTextToClipboard(job.prompt);
+            copyBtn.textContent = 'Tersalin';
+            setTimeout(() => { copyBtn.textContent = 'Salin'; }, 1400);
+          });
+
+          const downloadBtn = document.createElement('button');
+          downloadBtn.type = 'button';
+          downloadBtn.setAttribute('data-tk', 'download');
+          downloadBtn.className = 'btn-chip-action is-accent';
+          downloadBtn.textContent = 'Unduh';
+          downloadBtn.addEventListener('click', () => triggerImageDownload(job));
+
+          actionsRow.append(copyBtn, downloadBtn);
+          metaRow.append(ratioTag, actionsRow);
+          footer.append(text, metaRow);
+          card.appendChild(footer);
+
+          if (job.justDone) {
+            job.justDone = false;
+            playReveal(card);
+          }
+        }
+      }
+
+      // Fade-in halus untuk gambar yang baru selesai dibuat
+      function playReveal(card) {
+        card.classList.add('reveal');
+        setTimeout(() => card.classList.remove('reveal'), 650);
+      }
+
+      // Waktu berjalan pada kartu yang sedang dibuat
+      setInterval(() => {
+        state.jobs.forEach((job) => {
+          if (job.status !== 'running' || !job.startedAt) return;
+          const label = galleryContainer.querySelector(`[data-job-id="${job.id}"] [data-elapsed]`);
+          if (label) label.textContent = `${Math.floor((Date.now() - job.startedAt) / 1000)} dtk`;
+        });
+      }, 1000);
+
+      // =========================================================================
+      // MANAJEMEN ANTREAN PARALEL (MAKSIMAL 5 SEKALIGUS & TAHAN GAGAL)
+      // =========================================================================
+
+      function enqueueNewJob(promptText, ratioStr, refs) {
+        const lockedPrompt = String(promptText);
+        const lockedRatio = String(ratioStr);
+
+        const job = {
+          id: state.nextJobId++,
+          prompt: lockedPrompt,
+          ratio: lockedRatio,
+          status: 'queued',
+          imageDataUrl: null,
+          cropped: false,
+          width: 0,
+          height: 0,
+          errorMessage: null,
+          refs: refs || []
+        };
+
+        state.jobs.push(job);
+        state.queue.push(job.id);
+
+        updateGalleryVisibility();
+        renderJobCard(job);
+        processQueue();
+      }
+
+      function retryFailedJob(jobId) {
+        const job = state.jobs.find((j) => j.id === jobId);
+        if (!job || job.status !== 'failed') return;
+
+        job.status = 'queued';
+        job.errorMessage = null;
+        if (!state.queue.includes(job.id)) {
+          state.queue.push(job.id);
+        }
+
+        renderJobCard(job);
+        updateHeaderQueueIndicator();
+        processQueue();
+      }
+
+      async function runSingleJob(job) {
+        try {
+          const rawImage = await requestGeminiImage(job.prompt, job.ratio, job.refs);
+          const processed = await verifyAndCropImage(
+            rawImage.base64Data,
+            rawImage.mimeType,
+            job.ratio
+          );
+
+          job.imageDataUrl = processed.dataUrl;
+          job.cropped = processed.cropped;
+          job.width = processed.width;
+          job.height = processed.height;
+          job.status = 'done';
+          job.justDone = true;
+          job.errorMessage = null;
+        } catch (err) {
+          // Satu gambar yang gagal tidak menghentikan pekerjaan lain
+          job.status = 'failed';
+          job.errorMessage = err && typeof err.message === 'string' && err.message.length > 0
+            ? err.message
+            : String(err);
+        } finally {
+          state.runningCount = Math.max(0, state.runningCount - 1);
+          renderJobCard(job);
+          updateHeaderQueueIndicator();
+          // Langsung gunakan slot yang baru kosong untuk antrean berikutnya
+          processQueue();
+        }
+      }
+
+      function processQueue() {
+        while (state.runningCount < MAX_CONCURRENT_JOBS && state.queue.length > 0) {
+          const nextId = state.queue.shift();
+          const job = state.jobs.find((j) => j.id === nextId);
+          if (!job || job.status !== 'queued') continue;
+
+          state.runningCount++;
+          job.status = 'running';
+          job.startedAt = Date.now();
+          renderJobCard(job);
+          updateHeaderQueueIndicator();
+
+          runSingleJob(job);
+        }
+      }
+
+      // =========================================================================
+      // MODAL UKURAN PENUH (LIGHTBOX)
+      // =========================================================================
+
+      let lightboxReturnFocus = null;
+
+      function openLightbox(jobId) {
+        const job = state.jobs.find((j) => j.id === jobId);
+        if (!job || job.status !== 'done' || !job.imageDataUrl) return;
+
+        state.lightboxJobId = job.id;
+        lightboxImg.src = job.imageDataUrl;
+        lightboxImg.alt = displayPrompt(job.prompt);
+
+        const cropNote = job.cropped ? ` • Dipotong ke ${job.ratio}` : '';
+        lightboxMeta.textContent = `#${job.id} • Rasio ${job.ratio} (${job.width}×${job.height}px)${cropNote}`;
+        lightboxPrompt.textContent = displayPrompt(job.prompt);
+
+        lightboxReturnFocus = document.activeElement;
+        lightboxModal.classList.remove('hidden');
+        lightboxModal.classList.add('flex');
+        lightboxCloseBtn.focus();
+      }
+
+      function closeLightbox() {
+        lightboxModal.classList.add('hidden');
+        lightboxModal.classList.remove('flex');
+        lightboxImg.src = '';
+        state.lightboxJobId = null;
+        if (lightboxReturnFocus && lightboxReturnFocus.isConnected) lightboxReturnFocus.focus();
+        lightboxReturnFocus = null;
+      }
+
+      lightboxCloseBtn.addEventListener('click', closeLightbox);
+      lightboxModal.addEventListener('click', (e) => {
+        if (e.target === lightboxModal) closeLightbox();
+      });
+      lightboxDownloadBtn.addEventListener('click', () => {
+        if (state.lightboxJobId === null) return;
+        const job = state.jobs.find((j) => j.id === state.lightboxJobId);
+        if (job) triggerImageDownload(job);
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && !lightboxModal.classList.contains('hidden')) {
+          closeLightbox();
+        }
+      });
+
+      // =========================================================================
+      // EVENT INTERAKSI KOTAK PROMPT & RASIO
+      // =========================================================================
+
+      // Pemilihan rasio dengan aria-pressed akurat
+      ratioButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const chosenRatio = btn.getAttribute('data-ratio');
+          if (!chosenRatio) return;
+          state.selectedRatio = chosenRatio;
+
+          ratioButtons.forEach((b) => {
+            const isActive = b.getAttribute('data-ratio') === chosenRatio;
+            b.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+          });
+        });
+      });
+
+      // Merespons event "input" biasa secara langsung dari DOM tanpa mengabaikan nilai luar
+      promptInput.addEventListener('input', syncTextareaUI);
+      promptInput.addEventListener('change', syncTextareaUI);
+
+      // Pintasan Ctrl+Enter atau Cmd+Enter untuk submit
+      promptInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+          e.preventDefault();
+          handlePromptSubmit();
+        }
+      });
+
+      function handlePromptSubmit() {
+        // Selalu baca nilai terkini langsung dari elemen textarea
+        const rawText = promptInput.value;
+        const trimmedPrompt = rawText.trim();
+        if (!trimmedPrompt) {
+          syncTextareaUI();
+          return;
+        }
+
+        // Ambil rasio dari tombol yang sedang memiliki aria-pressed="true" agar sinkron dengan otomasi
+        const activeRatioBtn = ratioButtons.find((b) => b.getAttribute('aria-pressed') === 'true');
+        const currentRatio = activeRatioBtn
+          ? activeRatioBtn.getAttribute('data-ratio')
+          : state.selectedRatio;
+
+        enqueueNewJob(trimmedPrompt, currentRatio, pendingRefs);
+        pendingRefs = [];
+
+        // Kosongkan textarea dan siap untuk prompt berikutnya
+        promptInput.value = '';
+        syncTextareaUI();
+      }
+
+      promptForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        handlePromptSubmit();
+      });
+
+      // =========================================================================
+      // PINTU TEKS UNTUK EKSTENSI AI KONTEN (TANPA TAMPILAN)
+      // Naskah dan prompt diminta ekstensi lewat postMessage dari jendela ini sendiri.
+      // =========================================================================
+
+      // Canvas tidak bisa memilih model. Model yang ditolak dilewati, yang berhasil dipakai terus.
+      const TEXT_MODELS = ['gemini-3-flash-preview', 'gemini-3.5-flash', 'gemini-3.1-flash-lite', 'gemini-2.5-flash'];
+      const MAX_OUTPUT_TOKENS = 16000;
+      const MAX_TOKENS_LIMIT = 32000;
+      const RETRY_DELAYS_MS = [2000, 4000, 8000, 16000, 32000];
+      const MAX_CONTINUES = 3;
+      const SYSTEM_TEXT = "Write ONLY in the language the user asks for (Bahasa Indonesia or English). Never use Chinese, Japanese or Korean characters. Use standard ASCII punctuation. Do not show your reasoning; output only the final answer.";
+      let activeTextModel = 0;
+
+      // Lanjutan dari model kadang mengulang akhir teks sebelumnya, bagian yang sama dibuang
+      function joinContinuation(base, addition) {
+        const a = base.trimEnd();
+        const b = addition.trimStart();
+        const limit = Math.min(300, a.length, b.length);
+        for (let size = limit; size >= 12; size--) {
+          if (a.slice(-size) === b.slice(0, size)) return a + b.slice(size);
+        }
+        return `${a} ${b}`;
+      }
+
+      class GeminiError extends Error {
+        constructor(message, status) {
+          super(message);
+          this.status = status;
+        }
+      }
+
+      function abortableSleep(ms, signal) {
+        return new Promise((resolve, reject) => {
+          if (signal && signal.aborted) return reject(new DOMException('Dihentikan', 'AbortError'));
+          const timer = setTimeout(resolve, ms);
+          if (signal) {
+            signal.addEventListener('abort', () => {
+              clearTimeout(timer);
+              reject(new DOMException('Dihentikan', 'AbortError'));
+            }, { once: true });
+          }
+        });
+      }
+
+      function retryDelayFrom(result, fallback) {
+        const info = result && result.error && (result.error.details || []).find((d) => d.retryDelay);
+        const seconds = info ? parseFloat(info.retryDelay) : NaN;
+        return Number.isFinite(seconds) ? Math.min(seconds * 1000 + 250, 90000) : fallback;
+      }
+
+      async function requestText(model, { prompt, maxTokens, json, signal, onWait }) {
+        const apiKey = "";
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+        const body = JSON.stringify({
+          contents: [{ role: 'user', parts: [{ text: prompt }] }],
+          systemInstruction: { parts: [{ text: SYSTEM_TEXT }] },
+          generationConfig: { temperature: 0.8, maxOutputTokens: maxTokens, ...(json ? { responseMimeType: 'application/json' } : {}) }
+        });
+
+        for (let attempt = 0; ; attempt++) {
+          let response = null;
+          let result = null;
+          let failure = null;
+          try {
+            response = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, signal });
+            const raw = await response.text();
+            try {
+              result = JSON.parse(raw);
+            } catch (_) {
+              if (!response.ok) failure = new GeminiError(raw || `HTTP ${response.status}`, response.status);
+              else failure = new GeminiError('Respons model bukan JSON yang valid.', 502);
+            }
+          } catch (err) {
+            if (err.name === 'AbortError') throw err;
+            failure = new GeminiError(err.message || 'Koneksi terputus.', 0);
+          }
+          if (!failure && (!response.ok || (result && result.error))) {
+            failure = new GeminiError((result && result.error && result.error.message) || `HTTP ${response.status}`, response.status);
+          }
+          if (!failure) return result;
+
+          const retryable = failure.status === 0 || failure.status === 408 || failure.status === 429 || failure.status >= 500;
+          if (!retryable || attempt >= RETRY_DELAYS_MS.length) throw failure;
+          const delay = retryDelayFrom(result, RETRY_DELAYS_MS[attempt]);
+          if (onWait) onWait(delay, attempt + 1, RETRY_DELAYS_MS.length, failure.message);
+          await abortableSleep(delay, signal);
+        }
+      }
+
+      function readCandidate(result) {
+        if (result.promptFeedback && (result.promptFeedback.blockReasonMessage || result.promptFeedback.blockReason)) {
+          throw new GeminiError(result.promptFeedback.blockReasonMessage || `blockReason: ${result.promptFeedback.blockReason}`, 400);
+        }
+        const candidate = (result.candidates || [])[0] || {};
+        const text = ((candidate.content && candidate.content.parts) || [])
+          .filter((p) => typeof p.text === 'string' && !p.thought)
+          .map((p) => p.text)
+          .join('')
+          .trim();
+        return { text, finishReason: candidate.finishReason || '', finishMessage: candidate.finishMessage || '' };
+      }
+
+      async function generateOnce({ prompt, maxTokens = MAX_OUTPUT_TOKENS, json = false, signal, onWait }) {
+        let lastError = null;
+        for (let i = activeTextModel; i < TEXT_MODELS.length; i++) {
+          const model = TEXT_MODELS[i];
+          try {
+            let tokens = maxTokens;
+            for (; ;) {
+              const { text, finishReason, finishMessage } = readCandidate(await requestText(model, { prompt, maxTokens: tokens, json, signal, onWait }));
+              if (text) {
+                activeTextModel = i;
+                return { text, finishReason, model };
+              }
+              // Jatah token habis untuk berpikir: naikkan jatah sebelum dianggap gagal
+              if (finishReason === 'MAX_TOKENS' && tokens < MAX_TOKENS_LIMIT) {
+                tokens = MAX_TOKENS_LIMIT;
+                continue;
+              }
+              throw new GeminiError(finishMessage || `Model tidak mengembalikan teks (${finishReason || 'tanpa alasan'}).`, 400);
+            }
+          } catch (err) {
+            if (err.name === 'AbortError') throw err;
+            lastError = err;
+            const wrongModel = err.status === 403 || err.status === 404 || (err.status === 400 && /model|not supported|not found/i.test(err.message));
+            if (!wrongModel) throw err;
+          }
+        }
+        throw lastError || new GeminiError('Tidak ada model teks yang bisa dipakai.', 404);
+      }
+
+      // Jawaban yang terpotong batas token diminta lanjut otomatis sampai selesai
+      async function generateComplete({ prompt, maxTokens, signal, onWait, onContinue }) {
+        let res = await generateOnce({ prompt, maxTokens, signal, onWait });
+        let text = res.text;
+        for (let i = 0; i < MAX_CONTINUES && res.finishReason === 'MAX_TOKENS'; i++) {
+          if (onContinue) onContinue(i + 1);
+          res = await generateOnce({
+            prompt: `${prompt}\n\nYou already wrote the text below, but it was cut off. Continue EXACTLY from where it stops, mid-sentence if needed. Do not repeat anything. Return only the continuation.\n\n"""\n${text.slice(-1500)}\n"""`,
+            maxTokens,
+            signal,
+            onWait
+          });
+          text = joinContinuation(text, res.text);
+        }
+        return { text, model: res.model, finishReason: res.finishReason };
+      }
+
+      // Pintu teks untuk ekstensi AI Konten: terima postMessage dari jendela ini sendiri
+      window.addEventListener('message', async (event) => {
+        if (event.source !== window || !event.data || event.data.tkText !== 'generate') return;
+        const { id, prompt, maxTokens, json } = event.data;
+        try {
+          const res = json
+            ? await generateOnce({ prompt, maxTokens, json: true })
+            : await generateComplete({ prompt, maxTokens });
+          window.postMessage({ tkTextResult: id, ok: true, text: res.text, model: res.model }, '*');
+        } catch (err) {
+          window.postMessage({ tkTextResult: id, ok: false, error: err.message || String(err), status: err.status || 0 }, '*');
+        }
+      });
+
+      // Pintu audio untuk ekstensi AI Konten: potongan WAV base64 jadi teks
+      const AUDIO_LANGUAGE = { id: 'Indonesian', en: 'English' };
+      let activeAudioModel = 0;
+
+      async function requestAudio(model, { audio, language, timestamps, duration }) {
+        const apiKey = "";
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+        const name = AUDIO_LANGUAGE[language] || 'the original';
+        const durNum = Number(duration) > 0 ? Number(duration) : 0;
+        const prompt = timestamps
+          ? [
+              `Transcribe this ${name} audio word for word with timestamps in seconds.`,
+              durNum ? `Total audio duration is ${durNum.toFixed(2)} seconds.` : '',
+              `Return ONLY valid JSON with this exact shape:`,
+              `{"transcript":"exact verbatim transcript with punctuation","words":[{"w":"word","s":0.45,"e":0.72}]}`,
+              `Rules: listen carefully to when each word actually starts (s) and ends (e) in seconds, including ignoring background music or silence intros/outros. Do not translate, summarize, or invent words. If there is no speech, return {"transcript":"","words":[]}.`
+            ].filter(Boolean).join('\n')
+          : `Transcribe this ${name} audio word for word. Write exactly what is spoken, in ${name}, with normal punctuation. Do not translate, summarize, correct, or add anything. Do not add timestamps, speaker labels, or notes. If there is no speech, return nothing.`;
+        const generationConfig = timestamps
+          ? { temperature: 0, maxOutputTokens: MAX_OUTPUT_TOKENS, responseMimeType: 'application/json' }
+          : { temperature: 0, maxOutputTokens: MAX_OUTPUT_TOKENS };
+        const body = JSON.stringify({
+          contents: [{ role: 'user', parts: [{ text: prompt }, { inlineData: { mimeType: 'audio/wav', data: audio } }] }],
+          generationConfig
+        });
+
+        for (let attempt = 0; ; attempt++) {
+          let failure = null;
+          let result = null;
+          try {
+            const response = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body });
+            const raw = await response.text();
+            try {
+              result = JSON.parse(raw);
+            } catch (_) {
+              failure = new GeminiError(raw || `HTTP ${response.status}`, response.status);
+            }
+            if (!failure && (!response.ok || result.error)) {
+              failure = new GeminiError((result.error && result.error.message) || `HTTP ${response.status}`, response.status);
+            }
+          } catch (err) {
+            failure = new GeminiError(err.message || 'Koneksi terputus.', 0);
+          }
+          if (!failure) return readCandidate(result);
+          const retryable = failure.status === 0 || failure.status === 408 || failure.status === 429 || failure.status >= 500;
+          if (!retryable || attempt >= RETRY_DELAYS_MS.length) throw failure;
+          await abortableSleep(retryDelayFrom(result, RETRY_DELAYS_MS[attempt]));
+        }
+      }
+
+      async function transcribeAudio(params) {
+        let lastError = null;
+        for (let i = activeAudioModel; i < TEXT_MODELS.length; i++) {
+          try {
+            const res = await requestAudio(TEXT_MODELS[i], params);
+            activeAudioModel = i;
+            return { text: res.text, model: TEXT_MODELS[i] };
+          } catch (err) {
+            lastError = err;
+            if (err.status === 429 || err.status === 0 || err.status >= 500) break;
+          }
+        }
+        throw lastError;
+      }
+
+      window.addEventListener('message', async (event) => {
+        if (event.source !== window || !event.data || event.data.tkAudio !== 'transcribe') return;
+        const { id, audio, language, timestamps, duration } = event.data;
+        try {
+          const res = await transcribeAudio({ audio, language, timestamps: !!timestamps, duration });
+          window.postMessage({ tkAudioResult: id, ok: true, text: res.text, model: res.model, audioTs: !!timestamps }, '*');
+        } catch (err) {
+          window.postMessage({ tkAudioResult: id, ok: false, error: err.message || String(err), status: err.status || 0 }, '*');
+        }
+      });
+
+      // Pintu foto tokoh: dititipkan sebelum ekstensi menekan tombol submit
+      window.addEventListener('message', (event) => {
+        if (event.source !== window || !event.data || event.data.tkRefs !== 'set') return;
+        pendingRefs = (event.data.references || []).map(parseRef).filter(Boolean);
+        window.postMessage({ tkRefsReady: event.data.id }, '*');
+      });
+
+      // =========================================================================
+      // CONTOH PROMPT DAN ULANG SEMUA
+      // =========================================================================
+
+      document.querySelectorAll('[data-example]').forEach((chip) => {
+        chip.addEventListener('click', () => {
+          promptInput.value = chip.dataset.example;
+          syncTextareaUI();
+          promptInput.focus();
+        });
+      });
+
+      document.getElementById('retryAllBtn').addEventListener('click', () => {
+        state.jobs.filter((j) => j.status === 'failed').forEach((j) => retryFailedJob(j.id));
+      });
+
+      // Inisialisasi awal
+      syncTextareaUI();
+      updateGalleryVisibility();
+    })();
+  </script>
+</body>
+
+</html>

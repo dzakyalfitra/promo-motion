@@ -131,8 +131,9 @@ if (!window.__tkCanvasBridge) {
 
   // Transkrip juga lewat postMessage, memakai jatah Gemini akun pengguna
   let audioSeq = 0;
-  function askAudio({ audio, language }) {
+  function askAudio({ audio, language, timestamps, duration }) {
     if (!document.documentElement.dataset.tkAudio) return Promise.reject(new Error("App Canvas ini belum mendukung transkrip"));
+    const wantTs = !!timestamps && !!document.documentElement.dataset.tkAudioTs;
     return new Promise((resolve, reject) => {
       const id = `tka_${pageId}_${++audioSeq}`;
       const timer = setTimeout(() => {
@@ -143,11 +144,11 @@ if (!window.__tkCanvasBridge) {
         if (event.source !== window || !event.data || event.data.tkAudioResult !== id) return;
         window.removeEventListener("message", onMessage);
         clearTimeout(timer);
-        if (event.data.ok) resolve({ text: event.data.text, model: event.data.model });
+        if (event.data.ok) resolve({ text: event.data.text, model: event.data.model, audioTs: !!event.data.audioTs });
         else reject(new Error(event.data.error || "Canvas gagal mentranskrip"));
       }
       window.addEventListener("message", onMessage);
-      window.postMessage({ tkAudio: "transcribe", id, audio, language }, "*");
+      window.postMessage({ tkAudio: "transcribe", id, audio, language, timestamps: wantTs, duration }, "*");
     });
   }
 

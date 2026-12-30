@@ -9,6 +9,7 @@ import {
   extractAudioForAi,
   detectFineSpeechRegions,
   alignTranscriptToSpeech,
+  captionsFromWords,
   wordsFromCaptions,
   exportVideoMp4,
 } from "./video-mode.js";
@@ -187,8 +188,9 @@ async function checkGeminiConfig() {
     els.analyzeAiBtn.textContent = "✨ Analisis via Gemini Canvas (Rp0 API)";
     els.geminiStatusChip.className = "chip-free";
     els.geminiStatusChip.textContent = "Gemini Canvas: Tanpa API Key";
+    const shareId = canvasApi.OWN_SHARE_ID || "";
     els.aiModeHint.innerHTML =
-      'Mode <strong>Ekstensi Chrome (Hybrid)</strong> aktif: transkrip &amp; rencana edit berjalan lewat tab <strong>Gemini Canvas</strong> (<code>OGV3skX3P740</code>) memakai akun Google kamu sendiri — <strong>tanpa API key &amp; tanpa server Node</strong>.';
+      `Mode <strong>Ekstensi Chrome (Hybrid)</strong> aktif: transkrip &amp; rencana edit berjalan lewat tab <strong>Gemini Canvas</strong> (<code>${shareId}</code>) memakai akun Google kamu sendiri — <strong>tanpa API key &amp; tanpa server Node</strong>.`;
     return;
   }
 
@@ -300,34 +302,109 @@ function normalizeCanvasPlan(raw, duration, transcript) {
   };
 }
 
+function safeParseJsonObject(rawText) {
+  let s = String(rawText || "").replace(/^\uFEFF/, "").trim();
+  s = s.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
+  const first = s.indexOf("{");
+  const last = s.lastIndexOf("}");
+  if (first >= 0 && last > first) s = s.slice(first, last + 1);
+  try {
+    return JSON.parse(s);
+  } catch {
+    // Perbaiki format JSON umum dari LLM: koma menggantung & key tanpa tanda kutip ganda
+    const repaired = s
+      .replace(/,\s*([}\]])/g, "$1")
+      .replace(/([{,]\s*)([A-Za-z_][A-Za-z0-9_]*)\s*:/g, '$1"$2":');
+    return JSON.parse(repaired);
+  }
+}
+
+function parseCanvasWordsResponse(rawText, duration) {
+  const dur = Math.max(1, Number(duration) || 16);
+  const parsed = safeParseJsonObject(rawText);
+  const list = Array.isArray(parsed.words) ? parsed.words : [];
+  const words = [];
+  for (const item of list) {
+    const w = String(item.w ?? item.text ?? "").trim();
+    const s = Number(item.s ?? item.start);
+    const eRaw = Number(item.e ?? item.end);
+    if (!w || !Number.isFinite(s)) continue;
+    const start = Math.max(0, Math.min(dur - 0.05, s));
+    const end = Math.max(start + 0.08, Math.min(dur, Number.isFinite(eRaw) ? Math.min(eRaw, start + 0.95) : start + 0.35));
+    words.push([w, Number(start.toFixed(2)), Number(end.toFixed(2))]);
+  }
+  const transcript = String(parsed.transcript || words.map((x) => x[0]).join(" ")).trim();
+  return { transcript, words };
+}
+
 async function analyzeViaGeminiCanvas(extracted) {
   if (!canvasApi) canvasApi = await import("./lib/canvas.js");
   const t0 = Date.now();
-  els.aiStatusText.textContent = "Mentranskrip audio lewat tab Gemini Canvas (tanpa API key)...";
-  const tr = await canvasApi.transcribeAudio(extracted.audioBase64, "id");
-  const transcript = String(tr.text || "").trim();
+  els.aiStatusText.textContent = "Mentranskrip audio + timestamp lewat tab Gemini Canvas (tanpa API key)...";
+  const tr = await canvasApi.transcribeAudio(extracted.audioBase64, "id", {
+    timestamps: true,
+    duration: extracted.duration,
+  });
+
+  let transcript = "";
+  let tsWords = [];
+  let timingNote = "";
+
+  if (tr.audioTs) {
+    try {
+      const parsed = parseCanvasWordsResponse(tr.text, extracted.duration);
+      transcript = parsed.transcript;
+      tsWords = parsed.words;
+    } catch (err) {
+      console.info("Canvas timestamp JSON fallback:", err.message);
+      transcript = String(tr.text || "").trim();
+    }
+  } else {
+    transcript = String(tr.text || "").trim();
+    timingNote = " (Canvas belum di-update ke versi data-tk-audio-ts, pakai fallback alignToPauses)";
+  }
+
   if (!transcript) throw new Error("Canvas tidak menemukan ucapan di audio.");
 
   els.aiStatusText.textContent = "Transkrip selesai! Menyusun callout, zoom, harga & CTA lewat Gemini Canvas...";
-  let rawPlan = {};
+  let rawPlan = null;
   let directorModel = tr.model || "canvas";
   try {
     const prompt = buildCanvasDirectorPrompt(transcript, extracted.duration, els.inpVideoHint.value.trim());
     const gen = await canvasApi.generateText(prompt, true);
-    const cleaned = String(gen.text || "").replace(/^```json\s*/i, "").replace(/```$/i, "").trim();
-    rawPlan = JSON.parse(cleaned);
+    rawPlan = safeParseJsonObject(gen.text);
     directorModel = gen.model || directorModel;
   } catch (err) {
-    console.warn("Canvas director JSON fallback:", err.message);
+    console.info("Canvas director JSON fallback:", err.message);
   }
 
-  const plan = normalizeCanvasPlan(rawPlan, extracted.duration, transcript);
-  const aligned = alignTranscriptToSpeech(transcript, extracted.speechRegions, extracted.duration);
-  plan.words = aligned.words;
-  plan.captions = aligned.captions;
-  plan.timingSource = "align_fallback";
+  const dur = extracted.duration;
+  const fallbackDirector = {
+    summary: transcript.slice(0, 90),
+    zooms: [
+      { start: 0.2, end: dur * 0.45, scale: 1.07, reason: "Hook" },
+      { start: dur * 0.45, end: Math.max(dur * 0.46, dur - 2.6), scale: 1.11, reason: "Poin utama" },
+    ],
+    cta: { start: Math.max(0, dur - 2.6), end: dur, text: "Cek Sekarang", subtext: "Promo terbatas hari ini" },
+    sfx: [
+      { t: 0.1, id: "whoosh", vol: 0.34 },
+      { t: Math.max(0, dur - 2.6), id: "chime", vol: 0.38 },
+    ],
+  };
 
-  // Kunci harga & CTA ke posisi kata yang baru di-align
+  const plan = normalizeCanvasPlan(rawPlan || fallbackDirector, dur, transcript);
+  if (tsWords.length) {
+    plan.words = tsWords;
+    plan.captions = captionsFromWords(tsWords);
+    plan.timingSource = "canvas_timestamps";
+  } else {
+    const aligned = alignTranscriptToSpeech(transcript, extracted.speechRegions, extracted.duration);
+    plan.words = aligned.words;
+    plan.captions = aligned.captions;
+    plan.timingSource = "align_fallback";
+  }
+
+  // Kunci harga & CTA ke posisi kata
   const findWord = (re) => plan.words.find((w) => re.test(w[0]));
   const wPromo = findWord(/promo|seratus|100/i);
   const wCta = findWord(/buruan|cek/i);
@@ -344,7 +421,9 @@ async function analyzeViaGeminiCanvas(extracted) {
   syncVideoInputs();
   sourceVideo.currentTime = 0;
   const elapsed = ((Date.now() - t0) / 1000).toFixed(1);
-  els.aiStatusText.textContent = `Selesai via Gemini Canvas (${directorModel}, ${elapsed}d, Rp0 API)! ${aligned.words.length} kata disinkronkan via alignToPauses.`;
+  els.aiStatusText.textContent = tsWords.length
+    ? `Selesai via Gemini Canvas (${directorModel}, ${elapsed}d, Rp0 API)! ${tsWords.length} kata dengan timestamp Canvas.`
+    : `Selesai via Gemini Canvas (${directorModel}, ${elapsed}d, Rp0 API)! ${plan.words.length} kata fallback alignToPauses${timingNote}.`;
 }
 
 function getPromoData() {
