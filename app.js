@@ -14,8 +14,22 @@ import {
 } from "./video-mode.js";
 import { decodeFile } from "./lib/audio.js";
 
+const IS_EXTENSION =
+  typeof chrome !== "undefined" &&
+  Boolean(chrome.runtime && chrome.runtime.id && chrome.tabs && chrome.scripting);
+let canvasApi = null;
+
+const VALID_SFX_IDS = [
+  "whoosh", "whoosh_long", "whoosh_rev", "swish", "swoosh_up",
+  "riser", "sub_drop", "boom", "thud", "hit_soft", "punch",
+  "pop", "blip", "tick", "ding", "notif", "shimmer", "sparkle",
+  "chime", "cash", "coin", "paper", "air_soft", "tap_soft",
+  "bubble_pop", "data", "correct", "tada",
+];
+
 const state = {
   mode: "video", // "video" | "photo"
+  aiSource: IS_EXTENSION ? "canvas" : "env", // "canvas" (ekstensi tanpa API key) | "env" (web lokal)
   geminiReady: false,
   geminiModel: "gemini-3.1-flash-lite",
 
@@ -76,6 +90,8 @@ const els = {
   videoFileInput: document.getElementById("videoFileInput"),
   inpVideoHint: document.getElementById("inpVideoHint"),
   analyzeAiBtn: document.getElementById("analyzeAiBtn"),
+  openCanvasBtn: document.getElementById("openCanvasBtn"),
+  aiModeHint: document.getElementById("aiModeHint"),
   aiStatusText: document.getElementById("aiStatusText"),
   chkVidZoom: document.getElementById("chkVidZoom"),
   chkVidCaptions: document.getElementById("chkVidCaptions"),
@@ -163,6 +179,21 @@ function loadImageBitmapFromUrl(url) {
 }
 
 async function checkGeminiConfig() {
+  if (IS_EXTENSION) {
+    state.aiSource = "canvas";
+    state.geminiReady = true;
+    canvasApi = await import("./lib/canvas.js");
+    els.openCanvasBtn.hidden = false;
+    els.analyzeAiBtn.textContent = "✨ Analisis via Gemini Canvas (Rp0 API)";
+    els.geminiStatusChip.className = "chip-free";
+    els.geminiStatusChip.textContent = "Gemini Canvas: Tanpa API Key";
+    els.aiModeHint.innerHTML =
+      'Mode <strong>Ekstensi Chrome (Hybrid)</strong> aktif: transkrip &amp; rencana edit berjalan lewat tab <strong>Gemini Canvas</strong> (<code>OGV3skX3P740</code>) memakai akun Google kamu sendiri — <strong>tanpa API key &amp; tanpa server Node</strong>.';
+    return;
+  }
+
+  state.aiSource = "env";
+  els.openCanvasBtn.hidden = true;
   try {
     const res = await fetch("/api/config");
     const data = await res.json();
@@ -179,6 +210,141 @@ async function checkGeminiConfig() {
     els.geminiStatusChip.className = "chip-warn";
     els.geminiStatusChip.textContent = "Gemini .env: Offline";
   }
+}
+
+function buildCanvasDirectorPrompt(transcript, duration, productHint) {
+  return [
+    "Kamu adalah Sutradara Motion Graphics untuk video pendek vertikal Indonesia (TikTok/Reels/Shopee).",
+    `Durasi video: ${duration.toFixed(2)} detik.`,
+    productHint ? `Konteks produk dari user: ${productHint}` : "",
+    transcript ? `Transkrip ucapan:\n"${transcript}"` : "",
+    "Kembalikan SATU objek JSON valid saja (tanpa markdown/penjelasan) dengan format:",
+    JSON.stringify({
+      summary: "Ringkasan 1 kalimat",
+      zooms: [{ start: 0.4, end: 2.8, scale: 1.08, reason: "Hook" }],
+      callouts: [{ start: 0.4, end: 3.0, badge: "STOP SCROLL", title: "JUDUL SINGKAT" }],
+      price: { start: 12.0, end: 14.0, label: "PROMO HARI INI", normal: 249000, promo: 109000, promoText: "Rp100rb-an" },
+      cta: { start: 14.0, end: Number(duration.toFixed(2)), text: "Cek Promo Sekarang", subtext: "Klik keranjang sebelum habis" },
+      sfx: [{ t: 0.4, id: "whoosh", vol: 0.35 }],
+    }),
+    "Aturan:",
+    `- Semua waktu start/end berada di antara 0 sampai ${duration.toFixed(2)} detik.`,
+    "- Jika tidak ada harga/promo disebut, set price menjadi null.",
+    `- sfx.id hanya boleh dari: ${VALID_SFX_IDS.join(", ")}.`,
+    "- Berikan 2-5 callouts (badge + title pendek) dan 2-5 zooms (scale 1.04-1.14).",
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
+function normalizeCanvasPlan(raw, duration, transcript) {
+  const dur = Math.max(1, Number(duration) || 16);
+  const clamp = (n, min, max, fb) => {
+    const x = Number(n);
+    return Number.isFinite(x) ? Math.max(min, Math.min(max, x)) : fb;
+  };
+  const validSfx = new Set(VALID_SFX_IDS);
+  return {
+    duration: Number(dur.toFixed(2)),
+    transcript: String(transcript || "").trim(),
+    summary: String(raw?.summary || "").trim().slice(0, 120),
+    words: [],
+    captions: [],
+    zooms: Array.isArray(raw?.zooms)
+      ? raw.zooms.map((z) => ({
+          start: Number(clamp(z.start, 0, dur - 0.1, 0).toFixed(2)),
+          end: Number(clamp(z.end, 0.2, dur, Math.min(dur, 2.5)).toFixed(2)),
+          scale: Number(clamp(z.scale, 1.0, 1.24, 1.08).toFixed(3)),
+          reason: String(z.reason || "").trim().slice(0, 48),
+        }))
+      : [],
+    callouts: Array.isArray(raw?.callouts)
+      ? raw.callouts
+          .map((c) => ({
+            start: Number(clamp(c.start, 0, dur - 0.1, 0).toFixed(2)),
+            end: Number(clamp(c.end, 0.3, dur, Math.min(dur, 2.4)).toFixed(2)),
+            badge: String(c.badge || "").trim().slice(0, 28),
+            title: String(c.title || "").trim().slice(0, 40),
+          }))
+          .filter((c) => c.badge || c.title)
+      : [],
+    price:
+      raw?.price && (raw.price.promoText || Number(raw.price.promo) > 0)
+        ? {
+            start: Number(clamp(raw.price.start, 0, dur - 0.5, dur * 0.65).toFixed(2)),
+            end: Number(clamp(raw.price.end, 0.6, dur, Math.min(dur, dur * 0.85)).toFixed(2)),
+            label: String(raw.price.label || "PROMO HARI INI").trim().slice(0, 26),
+            normal: Number(raw.price.normal) > 0 ? Math.round(Number(raw.price.normal)) : 0,
+            promo: Number(raw.price.promo) > 0 ? Math.round(Number(raw.price.promo)) : 0,
+            promoText: String(raw.price.promoText || "").trim().slice(0, 24),
+          }
+        : null,
+    cta:
+      raw?.cta && (raw.cta.text || raw.cta.subtext)
+        ? {
+            start: Number(clamp(raw.cta.start, 0, dur - 0.4, Math.max(0, dur - 2.6)).toFixed(2)),
+            end: Number(clamp(raw.cta.end, 0.5, dur, dur).toFixed(2)),
+            text: String(raw.cta.text || "Cek Sekarang").trim().slice(0, 28),
+            subtext: String(raw.cta.subtext || "").trim().slice(0, 44),
+          }
+        : null,
+    sfx: Array.isArray(raw?.sfx)
+      ? raw.sfx
+          .map((s) => ({
+            t: Number(clamp(s.t, 0, dur - 0.05, 0).toFixed(2)),
+            id: validSfx.has(s.id) ? s.id : "pop",
+            vol: Number(clamp(s.vol, 0.1, 0.85, 0.36).toFixed(2)),
+          }))
+          .slice(0, 20)
+      : [],
+  };
+}
+
+async function analyzeViaGeminiCanvas(extracted) {
+  if (!canvasApi) canvasApi = await import("./lib/canvas.js");
+  const t0 = Date.now();
+  els.aiStatusText.textContent = "Mentranskrip audio lewat tab Gemini Canvas (tanpa API key)...";
+  const tr = await canvasApi.transcribeAudio(extracted.audioBase64, "id");
+  const transcript = String(tr.text || "").trim();
+  if (!transcript) throw new Error("Canvas tidak menemukan ucapan di audio.");
+
+  els.aiStatusText.textContent = "Transkrip selesai! Menyusun callout, zoom, harga & CTA lewat Gemini Canvas...";
+  let rawPlan = {};
+  let directorModel = tr.model || "canvas";
+  try {
+    const prompt = buildCanvasDirectorPrompt(transcript, extracted.duration, els.inpVideoHint.value.trim());
+    const gen = await canvasApi.generateText(prompt, true);
+    const cleaned = String(gen.text || "").replace(/^```json\s*/i, "").replace(/```$/i, "").trim();
+    rawPlan = JSON.parse(cleaned);
+    directorModel = gen.model || directorModel;
+  } catch (err) {
+    console.warn("Canvas director JSON fallback:", err.message);
+  }
+
+  const plan = normalizeCanvasPlan(rawPlan, extracted.duration, transcript);
+  const aligned = alignTranscriptToSpeech(transcript, extracted.speechRegions, extracted.duration);
+  plan.words = aligned.words;
+  plan.captions = aligned.captions;
+  plan.timingSource = "align_fallback";
+
+  // Kunci harga & CTA ke posisi kata yang baru di-align
+  const findWord = (re) => plan.words.find((w) => re.test(w[0]));
+  const wPromo = findWord(/promo|seratus|100/i);
+  const wCta = findWord(/buruan|cek/i);
+  if (plan.price && wPromo) {
+    plan.price.start = wPromo[1];
+    plan.price.end = wCta ? Math.max(wPromo[1] + 0.8, wCta[1]) : Math.min(extracted.duration, wPromo[1] + 2.0);
+  }
+  if (plan.cta && wCta) {
+    plan.cta.start = wCta[1];
+    plan.cta.end = extracted.duration;
+  }
+
+  state.videoPlan = plan;
+  syncVideoInputs();
+  sourceVideo.currentTime = 0;
+  const elapsed = ((Date.now() - t0) / 1000).toFixed(1);
+  els.aiStatusText.textContent = `Selesai via Gemini Canvas (${directorModel}, ${elapsed}d, Rp0 API)! ${aligned.words.length} kata disinkronkan via alignToPauses.`;
 }
 
 function getPromoData() {
@@ -567,6 +733,13 @@ async function analyzeCurrentVideoWithGemini() {
   try {
     const extracted = await extractAudioForAi(state.videoBlob);
 
+    // Mode Hybrid 1: Ekstensi Chrome -> Gemini Canvas (tanpa API key, tanpa server.js)
+    if (state.aiSource === "canvas") {
+      await analyzeViaGeminiCanvas(extracted);
+      return;
+    }
+
+    // Mode Hybrid 2: Web app lokal -> .env API (gemini-transcribe-1 word-level timestamps)
     if (!state.geminiReady) {
       els.aiStatusText.textContent = `GEMINI_API_KEY di .env belum diisi.`;
       return;
@@ -721,6 +894,10 @@ function bindControls() {
 
   els.loadSampleVideoBtn.addEventListener("click", loadSampleFlowVideo);
   els.analyzeAiBtn.addEventListener("click", analyzeCurrentVideoWithGemini);
+  els.openCanvasBtn.addEventListener("click", async () => {
+    if (!canvasApi && IS_EXTENSION) canvasApi = await import("./lib/canvas.js");
+    if (canvasApi) canvasApi.openCanvas();
+  });
   els.resyncSpeechBtn.addEventListener("click", async () => {
     els.aiStatusText.textContent = "Menyinkronkan kata ke jeda suara asli...";
     try {

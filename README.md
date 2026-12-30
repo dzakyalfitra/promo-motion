@@ -1,44 +1,32 @@
-# Promo Motion (MVP Standalone)
+# Promo Motion (Hybrid — Gemini Canvas & Web Lokal)
 
-Web app ringan **tanpa ekstensi, tanpa server AI, dan tanpa biaya API (Rp0)** untuk mengubah **foto produk + harga + keunggulan** menjadi **video promosi MP4** dengan animasi *motion graphics*, efek suara sintetis, dan *live preview* langsung di browser HP maupun laptop.
+Studio **Mode Video (AI Editor ala Auto Motion)** + **Mode Foto Produk** yang merender video MP4 **100% lokal di browser** memakai WebCodecs (`vendor/mediabunny.min.mjs`), font lokal offline, dan SFX sintetis (`lib/sfx-bank.js`).
 
-Mesin render MP4 (`vendor/mediabunny.min.mjs`), font lokal (`vendor/fonts/sub/`), dan bank SFX sintetis (`lib/sfx-bank.js`, `lib/audio.js`) dipakai ulang dari `ai-konten` tanpa menyentuh repo aslinya.
+## 2 Mode Pemakaian (Otomatis Terdeteksi)
 
-## Fitur MVP Saat Ini
+### 1. Mode Ekstensi Chrome — **Gemini Canvas (0 API Key, Tanpa Server Node)**
+1. Buka `chrome://extensions` di Chrome desktop.
+2. Aktifkan **Developer mode** (pojok kanan atas).
+3. Klik **Load unpacked** → pilih folder `c:\Users\leadg\Work\promo-motion`.
+4. Klik ikon **Promo Motion** di toolbar Chrome → terbuka di tab penuh.
+5. Chip status otomatis hijau: **`Gemini Canvas: Tanpa API Key`**.
+   - Klik **`↗ Buka Gemini Canvas`** bila tab Canvas (`OGV3skX3P740`) belum terbuka.
+   - Transkrip (`tkAudio`) & rencana *callout/zoom/harga/CTA/SFX* (`tkText`) memakai akun Google kamu sendiri di Gemini Canvas.
+   - Timing kata disinkronkan lokal memakai `detectSpeech()` (`lib/audio.js`) + `alignToPauses()` (`lib/scenes.js`), ditambah slider **`Offset timing subtitle`**.
 
-- **3 contoh produk siap pakai** (*Earbuds Pro*, *Kopi Botolan*, *Parfum Mewah*) — pratinjau langsung jalan begitu dibuka.
-- **Upload 1–5 foto produk** sendiri (otomatis berganti di setiap adegan).
-- **Timeline promo otomatis** (`15 dtk` atau `30 dtk`): **Hook judul → Poin keunggulan → Harga coret & diskon otomatis → Tombol CTA berdenyut**.
-- **5 gaya visual siap pakai**:
-  1. **Tech Launch** — grid neon perspektif 3D & glow
-  2. **Midnight Story** — spotlight emas & bokeh mewah
-  3. **Promo Meledak** — sinar starburst & warna flash sale
-  4. **Pastel Ceria** — blob pastel lembut & playful
-  5. **Editorial Hangat** — gaya majalah bersih dengan bingkai garis
-- **3 rasio video**: `9:16` (TikTok/Reels), `1:1` (Feed IG/Marketplace), `16:9` (YouTube).
-- **Audio & SFX sintetis bebas hak cipta** (`Beat + SFX Otomatis` dari `lib/sfx-bank.js`, **Upload MP3/WAV/M4A** sendiri, atau **Tanpa Suara**).
-- **Export MP4 WebCodecs lokal** (`720p` atau `1080p`, 30 fps) dengan fallback encoder otomatis.
+### 2. Mode Web App Lokal — **`.env` API (`gemini-transcribe-1` Word-Level Timestamps)**
+1. Pastikan `GEMINI_API_KEY` sudah diisi di `.env` (lihat `.env.example`; file `.env` diblokir `403` dari akses HTTP).
+2. Jalankan:
+   ```powershell
+   cd c:\Users\leadg\Work\promo-motion
+   node server.js
+   ```
+3. Buka **`http://127.0.0.1:4188`** di Chrome (desktop maupun HP di jaringan lokal).
+4. Chip status otomatis hijau: **`Gemini .env: Siap (gemini-3.1-flash-lite)`**.
+   - **`gemini-transcribe-1`** (fallback: `gemini-3.5-transcribe`) menghasilkan **native force-aligned word-level timestamps** langsung dari fonem audio.
+   - **`gemini-3.1-flash-lite`** (dengan rantai fallback otomatis) menyusun *zoom, callout, kartu harga, CTA, dan SFX* secara paralel.
 
-## Cara Menjalankan
-
-```powershell
-cd c:\Users\leadg\Work\promo-motion
-node server.js
-```
-
-Lalu buka **`http://127.0.0.1:4188`** di Chrome (desktop atau HP pada jaringan lokal yang sama).
-
-## Struktur Utama
-
-- `index.html`, `styles.css`, `app.js` — antarmuka studio 4 langkah (responsif HP & desktop)
-- `promo-styles.js` — definisi 5 gaya visual, rasio, loader font offline, dan 3 preset contoh
-- `promo-engine.js` — *timeline builder*, `renderPromoFrame()` (dipakai bersama oleh preview & export MP4), mixer audio SFX, dan encoder WebCodecs MP4
-- `server.js` — server statis lokal tanpa dependency npm
-- `lib/` & `vendor/` — modul murni hasil salinan dari `ai-konten` (0 dependensi `chrome.*`)
-
-## Roadmap Fase 2 (setelah presentasi)
-
-- Mode **video talking head + potong jeda diam otomatis** (memakai `detectSpeech()` yang sudah tersedia di `lib/audio.js`)
-- Teks di belakang objek (*person segmentation* lokal)
-- Auto-transkrip / narator AI opsional dengan kuota harian ketat
-- Tambahan gaya & simpan draf lokal di IndexedDB
+## Catatan
+- Repo asli `c:\Users\leadg\Work\ai-konten` **tidak dimodifikasi**.
+- File contoh video Google Flow tersedia di `samples/demo-earbuds-ugc.mp4` (`16.0s`, `720×1280`).
+- **Penting sebelum dibagikan/di-zip:** jangan sertakan file `.env` agar `GEMINI_API_KEY` tetap aman.

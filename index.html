@@ -60,10 +60,11 @@
 
           <div class="upload-row">
             <button id="analyzeAiBtn" class="btn secondary" type="button">✨ Analisis Otomatis dengan Gemini AI</button>
+            <button id="openCanvasBtn" class="btn ghost" type="button" hidden>↗ Buka Gemini Canvas</button>
             <span id="aiStatusText" class="hint"></span>
           </div>
 
-          <p class="hint">
+          <p id="aiModeHint" class="hint">
             Kunci API dibaca lokal dari <code>promo-motion/.env</code> (<code>GEMINI_API_KEY</code>) oleh server Node — tidak pernah dikirim ke browser. Video tetap dirender 100% lokal di browser.
           </p>
         </div>
